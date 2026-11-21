@@ -1,0 +1,24 @@
+services:
+  postgres-local:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: pharmaos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}
+      POSTGRES_DB: pharmaos_local
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["local-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pharmaos -d pharmaos_local"]
+      interval: 5s
+      retries: 10
+  postgres-cloud:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: pharmaos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}
+      POSTGRES_DB: pharmaos_cloud
+    ports: ["127.0.0.1:55433:5432"]
+    volumes: ["cloud-data:/var/lib/postgresql"]
+volumes:
+  local-data:
+  cloud-data:

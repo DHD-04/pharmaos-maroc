@@ -1,0 +1,1 @@
+{"extends":"../../tsconfig.json","compilerOptions":{"noEmit":false,"outDir":"dist","module":"CommonJS","moduleResolution":"Node"},"include":["src/**/*.ts","../../packages/**/*.ts"],"exclude":["../../packages/database/seed.ts"]}

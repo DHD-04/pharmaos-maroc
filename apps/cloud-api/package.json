@@ -1,0 +1,1 @@
+{"name":"@pharmaos/cloud-api","private":true,"scripts":{"dev":"tsx watch src/main.ts"}}

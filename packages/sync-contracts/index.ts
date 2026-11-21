@@ -1,0 +1,3 @@
+import {z} from 'zod';
+export const eventSchema=z.object({id:z.string().uuid(),pharmacyId:z.string().uuid(),type:z.enum(['SALE_COMPLETED','SALE_CANCELLED','STOCK_RECEIVED','STOCK_ADJUSTED']),payload:z.record(z.string(),z.unknown())}).strict();
+export const eventsSchema=z.object({events:z.array(eventSchema).min(1).max(100)}).strict();

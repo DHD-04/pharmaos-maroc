@@ -1,0 +1,52 @@
+# API REST
+
+Base locale : `http://127.0.0.1:4310/api/v1`. Documentation OpenAPI générée : `/api/docs`. Les routes y sont présentes ; les schémas de corps détaillés restent dans les contrats Zod et les exemples ci-dessous.
+
+Toutes les routes métier requièrent le cookie HttpOnly `pharmaos_session`. Les mutations requièrent `X-PharmaOS-Request: 1`. Les corps sont JSON. La pharmacie vient de la session, jamais du corps métier.
+
+| Route | Usage / droit |
+|---|---|
+| POST auth/login | pharmacyId, email, password ; crée une session 8 h |
+| GET auth/me ; POST auth/logout | Profil / révocation |
+| GET products?q=&page=&active=&prescription= | 20 produits par page |
+| GET products/barcode/:code | Recherche exacte |
+| POST products ; PUT products/:id | Catalogue / `catalog` |
+| GET categories | Liste des catégories seed |
+| GET stock ; GET stock/movements | Lots et 200 derniers mouvements |
+| POST stock/adjust | Inventaire / `stock` |
+| POST sales | Vente / `sell` + pharmacien pour ordonnance |
+| GET sales | 200 dernières ventes / `sell` |
+| POST sales/:id/cancel | Compensation / `cancel` |
+| GET / POST suppliers ; PUT suppliers/:id | Lecture / gestion `stock` |
+| GET / POST orders ; POST orders/:id/receive | Achats / `stock` |
+| GET dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD | Rapport / `reports`, jours Africa/Casablanca |
+| GET / POST users ; PUT users/:id | Gestion / `users` |
+| GET / PUT settings | Lecture / modification `users` |
+| GET audit | 100 dernières actions / `users` |
+| GET sync/status ; POST sync/run | Statut / déclenchement `stock` |
+
+Vente :
+
+```json
+{"idempotencyKey":"UUID","items":[{"productId":"UUID","quantity":2}],"method":"CASH","received":"100.00"}
+```
+
+Carte : `method: CARD`, `externalConfirmed: true`, montant reçu égal au total. Ordonnance : `prescriptionReference` interne sans identité patient, utilisateur `PHARMACIST` connecté. Les prix reçus du client ne sont jamais utilisés : ils sont relus en base.
+
+Inventaire : `{"batchId":"UUID","quantity":12,"reason":"Comptage physique"}`.
+
+Commande : `{"supplierId":"UUID","items":[{"productId":"UUID","quantity":10}]}`.
+
+Réception : `{"batches":[{"productId":"UUID","number":"LOT-FICTIF","quantity":10,"expiresAt":"2028-01-01T00:00:00.000Z"}]}`. La somme par produit doit égaler la commande ; plusieurs lots par article sont acceptés par l’API.
+
+## Cloud
+
+Base démo : `http://127.0.0.1:4311/api/v1/sync`. En-têtes : `Authorization: Bearer <SYNC_TOKEN>`, `X-Pharmacy-ID: <PHARMACY_ID>`. Ces secrets ne doivent pas parvenir au frontend.
+
+- `POST events` : `{events:[{id,pharmacyId,type,payload}]}` ; réponse `{acknowledged:[UUID...]}`.
+- `GET changes?after=0` : événements et curseur opaque décimal `cursor`.
+- `GET status` : nombre d’événements reçus pour la pharmacie configurée.
+
+Types : SALE_COMPLETED, SALE_CANCELLED, STOCK_RECEIVED, STOCK_ADJUSTED. Le contenu est un instantané métier, sans données patients. Un UUID dont le contenu change renvoie 409 et n’est pas écrasé.
+
+Erreurs locales : 400 validation, 401 session absente, 403 droit/CSRF/contrôle de délivrance, 404 objet hors périmètre ou absent, 409 stock/clé/référence en conflit, 429 tentatives de connexion, 500 erreur interne sans détails sensibles. Une réponse incertaine doit être répétée avec la même clé de vente.

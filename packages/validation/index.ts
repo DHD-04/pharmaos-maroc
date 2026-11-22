@@ -1,11 +1,119 @@
-import {z} from 'zod';
-const uuid=z.string().uuid();
-const amount=z.string().regex(/^\d{1,8}(\.\d{1,2})?$/);
-export const loginSchema=z.object({pharmacyId:uuid,email:z.email(),password:z.string().min(1).max(200)}).strict();
-export const productSchema=z.object({name:z.string().min(2).max(160),barcode:z.string().min(3).max(64),description:z.string().max(2000).default(''),price:amount,purchasePrice:amount,minStock:z.number().int().min(0).max(100000).default(5),active:z.boolean().default(true),prescription:z.boolean().default(false),supplierId:uuid.nullable().optional(),categoryId:uuid.nullable().optional()}).strict();
-export const saleSchema=z.object({idempotencyKey:uuid,items:z.array(z.object({productId:uuid,quantity:z.number().int().min(1).max(10000)}).strict()).min(1).max(100),method:z.enum(['CASH','CARD']),received:amount,externalConfirmed:z.boolean().default(false),prescriptionReference:z.string().min(3).max(120).optional()}).strict().refine(x=>new Set(x.items.map(i=>i.productId)).size===x.items.length,'Articles dupliqués');
-export const supplierSchema=z.object({name:z.string().min(2).max(160),email:z.string().max(160).default(''),phone:z.string().max(40).default(''),address:z.string().max(500).default(''),active:z.boolean().default(true)}).strict();
-export const orderSchema=z.object({supplierId:uuid,items:z.array(z.object({productId:uuid,quantity:z.number().int().min(1).max(100000)})).min(1).max(100)}).strict().refine(x=>new Set(x.items.map(i=>i.productId)).size===x.items.length,'Articles dupliqués');
-export const receiptSchema=z.object({batches:z.array(z.object({productId:uuid,number:z.string().min(1).max(80),quantity:z.number().int().min(1).max(100000),expiresAt:z.iso.datetime()})).min(1).max(200)}).strict();
-export const adjustmentSchema=z.object({batchId:uuid,quantity:z.number().int().min(0).max(1000000),reason:z.string().min(5).max(500)}).strict();
-export const userSchema=z.object({name:z.string().min(2).max(100),email:z.email(),password:z.string().min(12).max(200),role:z.enum(['ADMIN','PHARMACIST','CASHIER','STOCK'])}).strict();
+import { z } from "zod";
+const uuid = z.string().uuid();
+const amount = z.string().regex(/^\d{1,8}(\.\d{1,2})?$/);
+export const loginSchema = z
+  .object({
+    pharmacyId: uuid,
+    email: z.email(),
+    password: z
+      .string()
+      .min(1)
+      .max(72)
+      .refine(
+        (v) => new TextEncoder().encode(v).length <= 72,
+        "Mot de passe limité à 72 octets",
+      ),
+  })
+  .strict();
+export const productSchema = z
+  .object({
+    name: z.string().min(2).max(160),
+    barcode: z.string().min(3).max(64),
+    description: z.string().max(2000).default(""),
+    price: amount,
+    purchasePrice: amount,
+    minStock: z.number().int().min(0).max(100000).default(5),
+    active: z.boolean().default(true),
+    prescription: z.boolean().default(false),
+    supplierId: uuid.nullable().optional(),
+    categoryId: uuid.nullable().optional(),
+  })
+  .strict();
+export const saleSchema = z
+  .object({
+    idempotencyKey: uuid,
+    items: z
+      .array(
+        z
+          .object({
+            productId: uuid,
+            quantity: z.number().int().min(1).max(10000),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+    method: z.enum(["CASH", "CARD"]),
+    received: amount,
+    externalConfirmed: z.boolean().default(false),
+    prescriptionReference: z.string().min(3).max(120).optional(),
+  })
+  .strict()
+  .refine(
+    (x) => new Set(x.items.map((i) => i.productId)).size === x.items.length,
+    "Articles dupliqués",
+  );
+export const supplierSchema = z
+  .object({
+    name: z.string().min(2).max(160),
+    email: z.string().max(160).default(""),
+    phone: z.string().max(40).default(""),
+    address: z.string().max(500).default(""),
+    active: z.boolean().default(true),
+  })
+  .strict();
+export const orderSchema = z
+  .object({
+    supplierId: uuid,
+    items: z
+      .array(
+        z.object({
+          productId: uuid,
+          quantity: z.number().int().min(1).max(100000),
+        }),
+      )
+      .min(1)
+      .max(100),
+  })
+  .strict()
+  .refine(
+    (x) => new Set(x.items.map((i) => i.productId)).size === x.items.length,
+    "Articles dupliqués",
+  );
+export const receiptSchema = z
+  .object({
+    batches: z
+      .array(
+        z.object({
+          productId: uuid,
+          number: z.string().min(1).max(80),
+          quantity: z.number().int().min(1).max(100000),
+          expiresAt: z.iso.datetime(),
+        }),
+      )
+      .min(1)
+      .max(200),
+  })
+  .strict();
+export const adjustmentSchema = z
+  .object({
+    batchId: uuid,
+    quantity: z.number().int().min(0).max(1000000),
+    reason: z.string().min(5).max(500),
+  })
+  .strict();
+export const userSchema = z
+  .object({
+    name: z.string().min(2).max(100),
+    email: z.email(),
+    password: z
+      .string()
+      .min(12)
+      .max(72)
+      .refine(
+        (v) => new TextEncoder().encode(v).length <= 72,
+        "Mot de passe limité à 72 octets",
+      ),
+    role: z.enum(["ADMIN", "PHARMACIST", "CASHIER", "STOCK"]),
+  })
+  .strict();

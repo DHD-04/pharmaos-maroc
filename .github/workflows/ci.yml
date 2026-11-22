@@ -1,0 +1,31 @@
+name: PharmaOS checks
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: pharmaos
+          POSTGRES_PASSWORD: ci-only-fictitious-password
+          POSTGRES_DB: pharmaos_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pharmaos -d pharmaos_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://pharmaos:ci-only-fictitious-password@127.0.0.1:5432/pharmaos_test
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - uses: pnpm/action-setup@v4
+        with: { version: "11.25.0" }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: node scripts/test.mjs
+      - run: pnpm build

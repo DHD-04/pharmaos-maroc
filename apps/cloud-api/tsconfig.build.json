@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "module": "CommonJS",
+    "moduleResolution": "Node"
+  },
+  "include": [
+    "src/**/*.ts",
+    "../../packages/config/**/*.ts",
+    "../../packages/sync-contracts/**/*.ts"
+  ]
+}

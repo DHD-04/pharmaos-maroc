@@ -1,1 +1,8 @@
-{"name":"@pharmaos/cloud-api","private":true,"scripts":{"dev":"tsx watch src/main.ts"}}
+{
+  "name": "@pharmaos/cloud-api",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc --project tsconfig.build.json"
+  }
+}

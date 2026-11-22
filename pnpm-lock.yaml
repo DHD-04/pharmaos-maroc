@@ -152,6 +152,8 @@ importers:
 
   apps/cloud-api: {}
 
+  apps/desktop: {}
+
   apps/local-api: {}
 
 packages:

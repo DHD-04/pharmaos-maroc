@@ -1,1 +1,8 @@
-{"name":"@pharmaos/local-api","private":true,"scripts":{"dev":"tsx watch src/main.ts","build":"tsc --project tsconfig.build.json"}}
+{
+  "name": "@pharmaos/local-api",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc --project tsconfig.build.json"
+  }
+}

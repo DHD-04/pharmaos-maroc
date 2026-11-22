@@ -1,1 +1,9 @@
-{"appId":"ma.pharmaos.desktop","productName":"PharmaOS Maroc","directories":{"output":"release"},"files":["apps/desktop/main.cjs","apps/desktop/offline.html"],"extraMetadata":{"main":"apps/desktop/main.cjs"},"win":{"target":["nsis"]},"nsis":{"oneClick":false,"allowToChangeInstallationDirectory":true}}
+{
+  "appId": "ma.pharmaos.desktop",
+  "productName": "PharmaOS Maroc",
+  "electronDist": "node_modules/electron/dist",
+  "directories": { "app": "apps/desktop", "output": "release" },
+  "files": ["main.cjs", "offline.html"],
+  "win": { "target": ["nsis"], "signAndEditExecutable": false },
+  "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+}

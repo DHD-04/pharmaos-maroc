@@ -1,0 +1,67 @@
+# Résultats de validation
+
+Exécutés les 21–22 novembre 2026 sur Windows, Node 24.14.1 et PostgreSQL 18.1. **22 tests métier/intégration réussis, 2 tests navigateur réussis. Le test Electron reste bloqué par la politique Windows Device Guard (code 4551).**
+
+## Commandes réellement exécutées
+
+| Vérification | Résultat observé |
+|---|---|
+| Installation pnpm | Dépendances installées ; lockfile versionné |
+| Prisma validate / generate | Schéma valide, client 6.19 généré |
+| Migrations locale + cloud + test | Appliquées avec succès |
+| Seed | 4 comptes, 10 produits, 21 lots, 3 ventes via service métier |
+| `pnpm typecheck` | Réussi |
+| `pnpm lint` | Réussi, aucune erreur |
+| `pnpm build` | 3 builds réussis : web, API locale, API cloud |
+| `pnpm test` | 5 tests unitaires + 17 tests d’intégration réussis |
+| Playwright `pos.spec.ts` | 2 tests Edge réussis (dernier passage : 7,0 s) |
+| `pnpm desktop:build` | Exécutable Windows produit dans release/win-unpacked |
+| Playwright `desktop.spec.ts` | Échec de lancement : Device Guard, code 4551 |
+| Sauvegarde / restauration logique | 26 tables, 143 lignes comparées intégralement avec succès |
+| Lanceur intégré | PostgreSQL et les deux API démarrés avec succès |
+
+Le binaire officiel Electron a été contrôlé avec son SHA-256 fourni dans le paquet Electron avant extraction. La construction ne prouve pas le lancement : le blocage Device Guard est explicitement conservé dans le bilan.
+
+## Couverture des exigences critiques
+
+| Exigence | Preuve automatisée |
+|---|---|
+| Authentification | Accès anonyme refusé, mauvais mot de passe refusé, session créée puis révoquée |
+| Permissions | Caissier refusé pour employés/annulation, gestionnaire refusé pour vente, CSRF refusé |
+| Code-barres | Recherche exacte et refus dans une autre pharmacie ; scan clavier répété E2E |
+| Montants | 0,10 + 0,20 = 0,30 ; prix × quantité et monnaie vérifiés |
+| Stock | Refus de pénurie, contrainte SQL contre quantité négative |
+| Péremption | Vente refusée si seul lot expiré ; quantité inchangée |
+| Atomicité | Vente/paiement/allocations/mouvement/outbox ; échec multiarticle sans écriture partielle |
+| Concurrence | Deux requêtes distinctes pour la dernière unité : une vente et un refus |
+| Réception | Quantité invalide refusée, réception correcte, répétition refusée sans doublon |
+| Annulation | Mouvement compensateur unique, vente conservée, remboursement dû unique |
+| Idempotence vente | Deux requêtes simultanées identiques, une seule déduction ; corps différent refusé |
+| Idempotence cloud | UUID répété sans duplication ; contenu modifié refusé |
+| Coupure | Service cloud arrêté, vente locale validée et événement conservé |
+| Reprise | Cloud relancé, événement transmis puis acquitté une seule fois |
+| Isolation | Recherche/vente/inventaire interpharmacies refusés ; réception cloud hors pharmacie refusée |
+| Ordonnance | Pharmacien obligatoire, référence requise, administrateur refusé ; retrait du drapeau interdit |
+
+Les fixtures d’intégration créent des pharmacies UUID dans `pharmaos_test`. Elles ne réinitialisent ni ne détruisent la base utilisateur. Les tests E2E ajoutent des ventes et produits fictifs au seed local ; ces enregistrements expliquent les variations des captures et du dashboard.
+
+## Tests navigateur
+
+1. Connexion, scan `DEMO0001` deux fois, quantité 2, encaissement 100 MAD, reçu 25 MAD avec lot, navigation entre modules, RTL.
+2. Création d’un produit, recherche, modification du prix et vérification de sa persistance.
+
+Captures : `output/playwright/login.png`, `dashboard.png`, `pos.png`, `receipt.png`. L’impression a été préparée et le reçu rendu ; aucun scanner USB physique ni imprimante thermique n’a été branché pour cette validation.
+
+## Incidents et corrections
+
+- Docker indisponible : PostgreSQL embarqué natif utilisé, avec données persistantes.
+- Restrictions réseau : installations effectuées via exécution autorisée ; téléchargement Electron repris et vérifié.
+- Scripts de build pnpm initialement bloqués : liste explicite de scripts autorisés.
+- Mauvais type de rôle TypeScript : corrigé, compilation relancée.
+- Script initial de sauvegarde annonçant un succès après absence de pg_dump : défaut détecté lors du test de restauration, remplacé par une sauvegarde logique réellement écrite et restaurée.
+- Longue interruption d’exécution : un test navigateur a expiré après plusieurs heures ; relance ciblée réussie, ce passage interrompu n’est pas compté comme succès.
+- Electron empaqueté : lancement refusé par Device Guard ; aucune modification de la politique de sécurité.
+
+## Limites de preuve
+
+Ni Docker Compose ni GitHub Actions n’ont été exécutés dans leur environnement cible. Pas de test de charge, de panne électrique, de WAN réel, de matériel POS ni d’audit indépendant. L’absence d’accès au cloud est simulée en arrêtant son service, sans désactiver le réseau de l’utilisateur. Le build Vite signale un bundle principal d’environ 952 kB avant gzip ; découpage à améliorer. Prisma signale la dépréciation de sa configuration package.json pour une future migration majeure.

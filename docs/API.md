@@ -28,7 +28,7 @@ Toutes les routes métier requièrent le cookie HttpOnly `pharmaos_session`. Les
 Vente :
 
 ```json
-{"idempotencyKey":"UUID","items":[{"productId":"UUID","quantity":2}],"method":"CASH","received":"100.00"}
+{"idempotencyKey":"UUID","cashSessionId":"UUID_SESSION_OUVERTE","items":[{"productId":"UUID","quantity":2}],"method":"CASH","received":"100.00"}
 ```
 
 Carte : `method: CARD`, `externalConfirmed: true`, montant reçu égal au total. Ordonnance : `prescriptionReference` interne sans identité patient, utilisateur `PHARMACIST` connecté. Les prix reçus du client ne sont jamais utilisés : ils sont relus en base.
@@ -50,3 +50,14 @@ Base démo : `http://127.0.0.1:4311/api/v1/sync`. En-têtes : `Authorization: Be
 Types : SALE_COMPLETED, SALE_CANCELLED, STOCK_RECEIVED, STOCK_ADJUSTED. Le contenu est un instantané métier, sans données patients. Un UUID dont le contenu change renvoie 409 et n’est pas écrasé.
 
 Erreurs locales : 400 validation, 401 session absente, 403 droit/CSRF/contrôle de délivrance, 404 objet hors périmètre ou absent, 409 stock/clé/référence en conflit, 429 tentatives de connexion, 500 erreur interne sans détails sensibles. Une réponse incertaine doit être répétée avec la même clé de vente.
+
+## Sessions de caisse
+
+- GET cash/registers : caisses de la pharmacie et session active ; droit sell.
+- POST cash/registers : {name}, droit users.
+- POST cash/sessions : {registerId, openingKey: UUID, openingAmount: chaîne MAD}, droit sell.
+- GET cash/sessions?page=1 : historique, 20 entrées par page ; droit sell.
+- GET cash/sessions/:id : détail et calcul courant, ou instantané figé si clôturée.
+- POST cash/sessions/:id/close : {countedAmount: chaîne MAD, reason: chaîne} ; auteur de l’ouverture ou administrateur ; motif de cinq caractères minimum en cas d’écart.
+
+Une nouvelle vente exige cashSessionId. Une répétition de vente historique déjà validée reste reconnue sans ce champ. Les clôtures n’exécutent aucun remboursement. Types cloud ajoutés : CASH_SESSION_OPENED, CASH_SESSION_CLOSED.

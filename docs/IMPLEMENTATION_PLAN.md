@@ -11,3 +11,7 @@ Début : 21 novembre 2026. Les sept jours décrivent des jalons, pas une exécut
 7. Electron, documentation, rapport de validation et limites.
 
 Priorité : intégrité et contrôles backend avant confort d'interface. Aucune donnée réelle. Pas de déploiement de production. Vérifier réellement chaque résultat annoncé.
+
+## Jalon choisi le 22 novembre — finalisation le 24 novembre
+
+Ouverture/clôture des caisses, rattachement des ventes, comptage, écarts justifiés, historique, audit/outbox et tests de concurrence. Migration additive après sauvegarde ; contrôle navigateur et rapport imprimable.

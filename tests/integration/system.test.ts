@@ -21,6 +21,7 @@ let pharmacist = "";
 let stock = "";
 let other = "";
 let supplierId = "";
+let defaultCashSessionId = "";
 const children: ChildProcess[] = [];
 function start(which: "local" | "cloud") {
   const p = spawn(
@@ -120,6 +121,7 @@ async function product(
 }
 const saleBody = (id: string, quantity = 1, key = randomUUID()) => ({
   idempotencyKey: key,
+  cashSessionId: defaultCashSessionId,
   items: [{ productId: id, quantity }],
   method: "CASH",
   received: "100.00",
@@ -205,6 +207,16 @@ beforeAll(async () => {
   stock = (await login("stock@test.example")).cookie;
   other = (await login("admin@test.example", otherId)).cookie;
   expect(admin).toContain("pharmaos_session=");
+  const register = await request("cash/registers", "POST", {
+    name: "Caisse tests standard",
+  });
+  const session = await request("cash/sessions", "POST", {
+    registerId: register.body.id,
+    openingKey: randomUUID(),
+    openingAmount: "100.00",
+  });
+  expect(session.status).toBe(201);
+  defaultCashSessionId = session.body.id;
 }, 30000);
 afterAll(async () => {
   for (const p of children)
@@ -218,6 +230,242 @@ afterAll(async () => {
   await db.$disconnect();
 });
 describe("API réelle avec PostgreSQL", () => {
+  async function freshCash(openingAmount = "100.00", owner = admin) {
+    const r = await request("cash/registers", "POST", {
+      name: "Caisse " + randomUUID(),
+    });
+    expect(r.status).toBe(201);
+    const s = await request(
+      "cash/sessions",
+      "POST",
+      { registerId: r.body.id, openingKey: randomUUID(), openingAmount },
+      owner,
+    );
+    expect(s.status).toBe(201);
+    return { register: r.body, session: s.body };
+  }
+  it("caisse : ouverture idempotente et une seule session ouverte par caisse", async () => {
+    const r = await request("cash/registers", "POST", {
+      name: "Caisse double clic " + randomUUID(),
+    });
+    const input = {
+      registerId: r.body.id,
+      openingKey: randomUUID(),
+      openingAmount: "150.00",
+    };
+    const [a, b] = await Promise.all([
+      request("cash/sessions", "POST", input),
+      request("cash/sessions", "POST", input),
+    ]);
+    expect(a.status).toBe(201);
+    expect(b.body.id).toBe(a.body.id);
+    expect(
+      (
+        await request("cash/sessions", "POST", {
+          ...input,
+          openingAmount: "151.00",
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await request("cash/sessions", "POST", {
+          ...input,
+          openingKey: randomUUID(),
+        })
+      ).status,
+    ).toBe(409);
+    await expect(
+      db.cashSession.create({
+        data: { registerId: r.body.id, openingAmount: "0" },
+      }),
+    ).rejects.toThrow();
+    expect(
+      await db.auditLog.count({
+        where: { entityId: a.body.id, action: "CASH_SESSION_OPENED" },
+      }),
+    ).toBe(1);
+  });
+  it("caisse : isole les sessions et applique les permissions", async () => {
+    const c = await freshCash("0", cashier);
+    expect(
+      (
+        await request(
+          "cash/registers",
+          "POST",
+          { name: "Non autorisé" },
+          cashier,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await request("cash/registers", "GET", undefined, stock)).status,
+    ).toBe(403);
+    expect(
+      (await request("cash/sessions/" + c.session.id, "GET", undefined, other))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await request(
+          "cash/sessions/" + c.session.id + "/close",
+          "POST",
+          { countedAmount: "0" },
+          other,
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(
+          "cash/sessions/" + c.session.id + "/close",
+          "POST",
+          { countedAmount: "0" },
+          pharmacist,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(
+          "cash/sessions/" + c.session.id + "/close",
+          "POST",
+          { countedAmount: "0" },
+          admin,
+        )
+      ).status,
+    ).toBe(201);
+  });
+  it("caisse : bloque les nouvelles ventes sans session et après clôture, mais permet leur répétition idempotente", async () => {
+    const c = await freshCash();
+    const p = await product();
+    const input = { ...saleBody(p.id), cashSessionId: c.session.id };
+    const noSession = { ...input, cashSessionId: undefined };
+    expect((await request("sales", "POST", noSession)).status).toBe(400);
+    const sale = await request("sales", "POST", input);
+    expect(sale.status).toBe(201);
+    expect(
+      (
+        await request("cash/sessions/" + c.session.id + "/close", "POST", {
+          countedAmount: "112.35",
+        })
+      ).status,
+    ).toBe(201);
+    expect((await request("sales", "POST", input)).body.id).toBe(sale.body.id);
+    expect(
+      (
+        await request("sales", "POST", {
+          ...input,
+          idempotencyKey: randomUUID(),
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await db.stockBatch.findUniqueOrThrow({
+          where: { id: p.batches[0].id },
+        })
+      ).quantity,
+    ).toBe(9);
+  });
+  it("caisse : sépare les cartes, la monnaie rendue et les remboursements seulement dus", async () => {
+    const c = await freshCash("200.00");
+    const p = await product();
+    const sale = await request("sales", "POST", {
+      ...saleBody(p.id),
+      cashSessionId: c.session.id,
+    });
+    await request("sales", "POST", {
+      ...saleBody(p.id),
+      cashSessionId: c.session.id,
+      method: "CARD",
+      received: "12.35",
+      externalConfirmed: true,
+    });
+    await request("sales/" + sale.body.id + "/cancel", "POST", {
+      reason: "Annulation test caisse",
+    });
+    const d = await request("cash/sessions/" + c.session.id);
+    expect(d.body.expectedAmount).toBe("212.35");
+    expect(d.body.cashSales).toBe("12.35");
+    expect(d.body.cardSales).toBe("12.35");
+    expect(d.body.refundDue).toBe("12.35");
+  });
+  it("caisse : exige une justification et fige une clôture idempotente", async () => {
+    const c = await freshCash();
+    const path = "cash/sessions/" + c.session.id + "/close";
+    expect((await request(path, "POST", { countedAmount: "-1" })).status).toBe(
+      400,
+    );
+    expect(
+      (await request(path, "POST", { countedAmount: "95.00" })).status,
+    ).toBe(400);
+    expect(
+      (await db.cashSession.findUniqueOrThrow({ where: { id: c.session.id } }))
+        .closedAt,
+    ).toBeNull();
+    const input = {
+      countedAmount: "95.00",
+      reason: "Écart après double comptage",
+    };
+    const results = await Promise.all([
+      request(path, "POST", input),
+      request(path, "POST", input),
+    ]);
+    expect(results.every((r) => r.status === 201)).toBe(true);
+    expect(results[0].body.difference).toBe("-5");
+    expect(
+      (await request(path, "POST", { ...input, countedAmount: "100.00" }))
+        .status,
+    ).toBe(409);
+    expect(
+      await db.auditLog.count({
+        where: { entityId: c.session.id, action: "CASH_SESSION_CLOSED" },
+      }),
+    ).toBe(1);
+    expect(
+      await db.outboxEvent.count({
+        where: {
+          pharmacyId,
+          type: "CASH_SESSION_CLOSED",
+          payload: { path: ["id"], equals: c.session.id },
+        },
+      }),
+    ).toBe(1);
+    const next = await request("cash/sessions", "POST", {
+      registerId: c.register.id,
+      openingKey: randomUUID(),
+      openingAmount: "95.00",
+    });
+    expect(next.status).toBe(201);
+    expect(next.body.id).not.toBe(c.session.id);
+  });
+  it("caisse : une vente concurrente à la clôture est incluse ou refusée sans perte", async () => {
+    const c = await freshCash();
+    const p = await product();
+    const [sale, closed] = await Promise.all([
+      request("sales", "POST", {
+        ...saleBody(p.id),
+        cashSessionId: c.session.id,
+      }),
+      request("cash/sessions/" + c.session.id + "/close", "POST", {
+        countedAmount: "100.00",
+        reason: "Contrôle concurrence deux postes",
+      }),
+    ]);
+    expect(closed.status).toBe(201);
+    expect([201, 409]).toContain(sale.status);
+    expect(Number(closed.body.expectedAmount)).toBe(
+      sale.status === 201 ? 112.35 : 100,
+    );
+    expect(
+      (
+        await db.stockBatch.findUniqueOrThrow({
+          where: { id: p.batches[0].id },
+        })
+      ).quantity,
+    ).toBe(sale.status === 201 ? 9 : 10);
+  });
   it("authentification, refus des mauvais mots de passe et session révocable", async () => {
     expect((await request("auth/me", "GET", undefined, "")).status).toBe(401);
     expect(
@@ -267,7 +515,7 @@ describe("API réelle avec PostgreSQL", () => {
       ).status,
     ).toBe(400);
     expect((await request("sales", "POST", saleBody(p.id), other)).status).toBe(
-      400,
+      404,
     );
     expect(
       (

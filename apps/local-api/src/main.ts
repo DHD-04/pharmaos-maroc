@@ -31,6 +31,7 @@ import path from "node:path";
 import type { Response } from "express";
 import { ZodError, z } from "zod";
 import { AuthGuard } from "./auth";
+import { CashController } from "./cash.controller";
 import {
   db,
   hash,
@@ -456,28 +457,24 @@ class Errors implements ExceptionFilter {
   catch(error: any, host: ArgumentsHost) {
     const res = host.switchToHttp().getResponse();
     if (error instanceof ZodError)
-      return res
-        .status(400)
-        .json({
-          message: error.issues
-            .map((i) => i.path.join(".") + ": " + i.message)
-            .join("; "),
-        });
+      return res.status(400).json({
+        message: error.issues
+          .map((i) => i.path.join(".") + ": " + i.message)
+          .join("; "),
+      });
     if (error instanceof HttpException)
       return res.status(error.getStatus()).json({ message: error.message });
     if (error?.code === "P2002")
       return res.status(409).json({ message: "Cette référence existe déjà" });
     console.error(error);
-    res
-      .status(500)
-      .json({
-        message:
-          "Erreur interne. Opération non confirmée ; conserver la clé de vente et réessayer.",
-      });
+    res.status(500).json({
+      message:
+        "Erreur interne. Opération non confirmée ; conserver la clé de vente et réessayer.",
+    });
   }
 }
 @Module({
-  controllers: [AuthController, ApiController],
+  controllers: [AuthController, ApiController, CashController],
   providers: [AuthGuard],
 })
 class AppModule {}

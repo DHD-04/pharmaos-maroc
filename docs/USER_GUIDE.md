@@ -1,7 +1,7 @@
 # Guide de démonstration
 
 1. Démarrer les services et se connecter avec un compte seed. Les données et prix sont entièrement fictifs.
-2. Dans Caisse, placer le curseur dans « Scanner ou saisir le code-barres ». Scanner `DEMO0001`, ou saisir ce code puis Entrée. Le scanner USB doit fonctionner en mode clavier, avec suffixe Entrée, dans la disposition clavier du poste.
+2. Ouvrir une session dans **Sessions de caisse**, saisir le fond initial et choisir **Utiliser cette caisse pour les ventes**. Dans Caisse, placer le curseur dans « Scanner ou saisir le code-barres ». Scanner `DEMO0001`, ou saisir ce code puis Entrée. Le scanner USB doit fonctionner en mode clavier, avec suffixe Entrée, dans la disposition clavier du poste.
 3. Scanner à nouveau augmente la quantité. Le panier limite les quantités au stock disponible connu ; le serveur refait le contrôle définitif au paiement.
 4. Choisir Espèces, saisir le montant reçu et confirmer. Le ticket affiche les lots affectés et la monnaie.
 5. Pour Carte, effectuer réellement l’opération sur un TPE externe, cocher la confirmation et saisir le montant exact. PharmaOS ne communique avec aucune banque.
@@ -26,3 +26,5 @@ Le réseau Internet peut être coupé ; conserver le serveur local et le LAN. Le
 ## Équipe et langues
 
 L’administrateur crée et désactive les comptes. La désactivation révoque les sessions. Les droits sont vérifiés par le backend même si une route est ouverte directement. Le sélecteur arabe change le sens de lecture et les libellés de navigation ; les formulaires restent partiellement en français, avec avertissement visible.
+
+Pour le comptage, les écarts, les droits de clôture et les remboursements dus, voir [le guide des sessions de caisse](CASH_SESSIONS.md).

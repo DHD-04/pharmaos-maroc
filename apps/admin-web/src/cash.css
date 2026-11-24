@@ -1,0 +1,91 @@
+.cash-toolbar {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+.cash-toolbar label {
+  flex: 1;
+  max-width: 450px;
+}
+.cash-report.receipt {
+  max-width: none;
+  width: 100%;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.cash-report.receipt > p,
+.cash-report.receipt > h2 {
+  text-align: start;
+}
+.cash-report .stats {
+  margin-top: 20px;
+}
+.cash-report .stat strong {
+  font-size: 24px;
+}
+.cash-report + .inline {
+  flex-wrap: wrap;
+}
+@media (max-width: 900px) {
+  .cash-toolbar {
+    flex-wrap: wrap;
+  }
+}
+@media print {
+  body:has(.cash-report) {
+    background: white;
+  }
+  body:has(.cash-report) .app aside,
+  body:has(.cash-report) .topbar,
+  body:has(.cash-report) .toast,
+  body:has(.cash-report) .content > *:not(:has(.cash-report)),
+  body:has(.cash-report) .card:has(.cash-report) > *:not(.cash-report) {
+    display: none !important;
+  }
+  body:has(.cash-report) .app,
+  body:has(.cash-report) main,
+  body:has(.cash-report) .content,
+  body:has(.cash-report) .card:has(.cash-report) {
+    display: block;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    box-shadow: none;
+  }
+  .cash-report.receipt {
+    position: static;
+    width: 72mm;
+    font-size: 10px;
+    margin: 0;
+  }
+  .cash-report .stats {
+    display: block;
+    margin: 0;
+  }
+  .cash-report .stat {
+    padding: 2mm 0;
+    border: 0;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  .cash-report .stat p {
+    margin: 0;
+    color: black;
+  }
+  .cash-report .stat strong {
+    font-size: 13px;
+    margin: 0;
+  }
+  .cash-report h2 {
+    font-size: 13px;
+  }
+  .cash-report .info {
+    padding: 2mm;
+    margin: 2mm 0;
+    font-size: 10px;
+  }
+}

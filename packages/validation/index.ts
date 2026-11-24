@@ -1,6 +1,18 @@
 import { z } from "zod";
 const uuid = z.string().uuid();
 const amount = z.string().regex(/^\d{1,8}(\.\d{1,2})?$/);
+export const cashOpenSchema = z
+  .object({ registerId: uuid, openingKey: uuid, openingAmount: amount })
+  .strict();
+export const cashCloseSchema = z
+  .object({
+    countedAmount: amount,
+    reason: z.string().trim().max(500).default(""),
+  })
+  .strict();
+export const cashRegisterSchema = z
+  .object({ name: z.string().trim().min(2).max(100) })
+  .strict();
 export const loginSchema = z
   .object({
     pharmacyId: uuid,
@@ -32,6 +44,7 @@ export const productSchema = z
 export const saleSchema = z
   .object({
     idempotencyKey: uuid,
+    cashSessionId: uuid.optional(),
     items: z
       .array(
         z

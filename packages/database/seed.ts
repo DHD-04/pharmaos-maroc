@@ -190,6 +190,24 @@ async function main() {
     where: { pharmacyId, prescription: false },
     take: 3,
   });
+  const { openSession } = await import("../../apps/local-api/src/cash");
+  const register = await db.cashRegister.findFirstOrThrow({
+    where: { pharmacyId },
+  });
+  const session = await openSession(
+    {
+      id: user.id,
+      pharmacyId,
+      name: user.name,
+      role: "ADMIN",
+      permissions: ["sell"],
+    },
+    {
+      registerId: register.id,
+      openingKey: randomUUID(),
+      openingAmount: "200.00",
+    },
+  );
   for (const p of products)
     await sell(
       {
@@ -201,6 +219,7 @@ async function main() {
       },
       {
         idempotencyKey: randomUUID(),
+        cashSessionId: session.id,
         items: [{ productId: p.id, quantity: 1 }],
         method: "CASH",
         received: "100.00",

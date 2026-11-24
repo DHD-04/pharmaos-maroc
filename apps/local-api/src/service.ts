@@ -39,7 +39,7 @@ export async function transaction<T>(
     { timeout: 15000, maxWait: 15000, isolationLevel: "ReadCommitted" },
   );
 }
-async function audit(
+export async function audit(
   tx: Prisma.TransactionClient,
   a: Actor,
   action: string,
@@ -56,7 +56,7 @@ async function audit(
     },
   });
 }
-async function event(
+export async function event(
   tx: Prisma.TransactionClient,
   a: Actor,
   type: string,
@@ -89,6 +89,20 @@ export async function sell(a: Actor, body: unknown) {
         throw new ConflictException("Clé déjà utilisée avec un autre panier");
       return existing;
     }
+    if (!input.cashSessionId)
+      throw new BadRequestException(
+        "Ouvrez et sélectionnez une session de caisse avant de vendre",
+      );
+    const cashSession = await tx.cashSession.findFirst({
+      where: {
+        id: input.cashSessionId,
+        register: { pharmacyId: a.pharmacyId },
+      },
+    });
+    if (!cashSession)
+      throw new NotFoundException("Session de caisse introuvable");
+    if (cashSession.closedAt)
+      throw new ConflictException("Cette session de caisse est clôturée");
     const plans = [];
     let total = 0;
     let restricted = false;
@@ -134,6 +148,7 @@ export async function sell(a: Actor, body: unknown) {
         pharmacyId: a.pharmacyId,
         userId: a.id,
         idempotencyKey: input.idempotencyKey,
+        cashSessionId: cashSession.id,
         requestHash,
         total: money(total),
         approvedBy: restricted ? a.id : null,

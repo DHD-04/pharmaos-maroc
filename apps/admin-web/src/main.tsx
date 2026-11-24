@@ -55,6 +55,7 @@ import { productSchema } from "../../../packages/validation";
 import { cents, money } from "../../../packages/business-rules";
 import { api, ApiError, mad, date, available } from "./api";
 import "./styles.css";
+import CashSessions from "./CashSessions";
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 5000 } },
 });
@@ -242,6 +243,7 @@ function Login() {
 const nav = [
   ["/", "Vue d’ensemble", "نظرة عامة", LayoutDashboard],
   ["/pos", "Caisse", "نقطة البيع", ShoppingCart],
+  ["/cash", "Sessions de caisse", "جلسات الصندوق", ClipboardList],
   ["/products", "Produits", "المنتجات", Package],
   ["/stock", "Stock & lots", "المخزون", Boxes],
   ["/expiry", "Péremptions", "الصلاحية", AlertTriangle],
@@ -307,6 +309,7 @@ function App() {
                     "/orders": "stock",
                     "/sales": "sell",
                     "/pos": "sell",
+                    "/cash": "sell",
                   };
                   return (
                     !permission[url] ||
@@ -392,6 +395,10 @@ function App() {
                 />
                 <Route path="/reports" element={<Dashboard report />} />
                 <Route path="/pos" element={<POS />} />
+                <Route
+                  path="/cash"
+                  element={<CashSessions actor={me.data} notify={setNotice} />}
+                />
                 <Route path="/products" element={<Products />} />
                 <Route path="/products/new" element={<ProductForm />} />
                 <Route path="/stock" element={<Stock />} />
@@ -878,6 +885,19 @@ function ProductForm({
 }
 function POS() {
   const actor = React.useContext(Session);
+  const navigate = useNavigate();
+  const [registerId, setRegisterId] = useState(
+    () => localStorage.getItem("cash-register:" + actor.pharmacyId) || "",
+  );
+  const registers = useQuery({
+    queryKey: ["cash/registers"],
+    queryFn: () => api("cash/registers"),
+    refetchInterval: 5000,
+  });
+  const selectedRegister =
+    registers.data?.find((r: any) => r.id === registerId) ||
+    registers.data?.[0];
+  const activeSession = selectedRegister?.sessions[0];
   const notify = React.useContext(Notice);
   const [q, setQ] = useState("");
   const [scan, setScan] = useState("");
@@ -944,6 +964,10 @@ function POS() {
     let payload = pending;
     if (!payload) {
       if (!cart.length) return;
+      if (!activeSession) {
+        notify("Ouvrez une session de caisse avant de confirmer le paiement");
+        return;
+      }
       try {
         cents(received || money(total));
       } catch {
@@ -952,6 +976,7 @@ function POS() {
       }
       payload = {
         idempotencyKey: crypto.randomUUID(),
+        cashSessionId: activeSession.id,
         items: cart.map((p) => ({ productId: p.id, quantity: p.quantity })),
         method,
         received: received || money(total),
@@ -998,6 +1023,50 @@ function POS() {
       >
         <Badge tone="blue">MAD · Serveur local</Badge>
       </Header>
+      <section className="card cash-toolbar">
+        <label>
+          Caisse utilisée
+          <select
+            aria-label="Caisse utilisée"
+            value={selectedRegister?.id || ""}
+            disabled={locked || cart.length > 0}
+            onChange={(e) => {
+              setRegisterId(e.target.value);
+              localStorage.setItem(
+                "cash-register:" + actor.pharmacyId,
+                e.target.value,
+              );
+            }}
+          >
+            <option value="" disabled>
+              Choisir une caisse
+            </option>
+            {registers.data?.map((r: any) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+                {r.sessions.length ? " · ouverte" : " · fermée"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className={"badge " + (activeSession ? "green" : "amber")}>
+          {activeSession
+            ? "Session ouverte · " + activeSession.id.slice(0, 8)
+            : "Ouverture de caisse requise"}
+        </span>
+        <Button
+          variant="secondary"
+          disabled={locked}
+          onClick={() => navigate("/cash")}
+        >
+          Gérer les sessions
+        </Button>
+      </section>
+      {registers.error && (
+        <p className="error" role="alert">
+          {registers.error.message}
+        </p>
+      )}
       <div className="pos-layout">
         <section>
           <form className="scan-box" onSubmit={scanItem}>
@@ -1185,7 +1254,11 @@ function POS() {
             </p>
             <Button
               className="pay-button"
-              disabled={busy || (!cart.length && !pending)}
+              disabled={
+                busy ||
+                (!cart.length && !pending) ||
+                (!activeSession && !pending)
+              }
               onClick={pay}
             >
               <ShieldCheck size={18} />
@@ -1223,6 +1296,9 @@ function Receipt({ sale, close }: any) {
         <p>DÉMONSTRATION — DONNÉES FICTIVES</p>
         <p>
           Référence : {sale.id}
+          <br />
+          Session de caisse :{" "}
+          {sale.cashSessionId || "Vente antérieure au suivi des sessions"}
           <br />
           {date(sale.createdAt)} · {sale.status}
         </p>

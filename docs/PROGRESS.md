@@ -45,7 +45,19 @@
 1. Faire valider le client Windows sur un poste autorisé et définir une distribution signée avec l’IT.
 2. Revue métier/réglementaire/sécurité, contrôle d’habilitation et spécification des tickets/factures.
 3. Installation serveur durable, TLS LAN, sauvegardes externalisées, supervision et reprise d’activité.
-4. Clôtures de caisse, retours/quarantaine, réceptions partielles, pagination des gros historiques.
+4. Retours/quarantaine, réceptions partielles, pagination des gros historiques.
 5. Traduction arabe complète, import catalogue validé, projections cloud et gestion contrôlée des conflits.
 
 Le plan sur sept jours n’a pas créé de tâche planifiée. Aucun travail entre sessions ni déploiement de production n’est annoncé.
+
+## 24 novembre 2026 — Sessions de caisse finalisées
+
+- Migration additive appliquée aux bases locale, cloud et test, après sauvegarde de l’état précédent (188 lignes).
+- Ouverture avec fond initial, une session active par caisse, vente liée à la session, clôture par auteur ou administrateur, comptage et motif d’écart.
+- Historique paginé, rapport de clôture figé et imprimable, audit et événements cloud. Les remboursements dus sont affichés séparément sans sortie d’espèces inventée.
+- Fichiers : cash.ts, cash.controller.ts, CashSessions.tsx, cash.css, schéma/migration, validation, contrats sync, POS, seed, tests et documentation.
+- Tests : 28 tests unitaires/intégration (dont six nouveaux scénarios de caisse), trois parcours navigateur. Compilation, lint et build vérifiés.
+- Défaut détecté puis corrigé : le rapport disparaissait après clôture lors du rafraîchissement des caisses actives.
+- Impression : navigation et historique retirés du flux imprimé ; capture contrôlée. Pas de test matériel.
+- Sauvegarde/restauration du 22 novembre : 26 tables / 258 lignes comparées avec succès, sessions comprises. Métadonnées de sauvegarde corrigées pour refléter les migrations réellement appliquées.
+- Restent notamment : mouvements d’espèces, règlements de remboursements, validation fiscale ; blocage Electron Device Guard inchangé, non retesté dans ce jalon.

@@ -8,7 +8,7 @@ Cette livraison est un MVP de développement démontrable, pas le produit commer
 - Réception complète uniquement ; pas de reliquats, commande annulable, facture fournisseur ni rapprochement comptable. L’API accepte plusieurs lots par article, le formulaire un seul.
 - Annulation complète de vente : remboursement dû enregistré, stock réintégré après confirmation humaine. Pas de retour partiel, quarantaine ni remboursement bancaire automatique.
 - Tickets simples configurés via nom/adresse/téléphone. Pas de facture fiscale numérotée conforme, taxes détaillées, avoir légal, modèle de ticket personnalisable ou preuve d’impression matérielle.
-- Pas d’ouverture/clôture de caisse, rapprochement des espèces, tiroir-caisse ou vente mise en attente. Les modèles CashRegister/CashSession ne sont pas intégrés au POS.
+- Ouverture/clôture, comptage et écarts intégrés au POS. Restent : mouvements d’apport/retrait, règlements des remboursements, tiroir-caisse matériel, vente mise en attente et clôture fiscale homologuée.
 - Code-barres de produit + FEFO : sélection automatique explicite et conservée. Pas de lecture GS1/lot encodé, pas de catalogue officiel.
 - Recherche et pagination du catalogue disponibles. Stocks limités à 1 000 lots, historiques à 200 entrées ; pagination avancée et export CSV non implémentés.
 - Catégories lues depuis le seed ; gestion autonome, import contrôlé et mises à jour tarifaires externes à développer.

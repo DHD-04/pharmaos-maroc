@@ -61,3 +61,12 @@ Le plan sur sept jours n’a pas créé de tâche planifiée. Aucun travail entr
 - Impression : navigation et historique retirés du flux imprimé ; capture contrôlée. Pas de test matériel.
 - Sauvegarde/restauration du 22 novembre : 26 tables / 258 lignes comparées avec succès, sessions comprises. Métadonnées de sauvegarde corrigées pour refléter les migrations réellement appliquées.
 - Restent notamment : mouvements d’espèces, règlements de remboursements, validation fiscale ; blocage Electron Device Guard inchangé, non retesté dans ce jalon.
+
+## 25 novembre 2026 — Apports et retraits d’espèces
+
+- Migration additive après sauvegarde de 294 lignes ; appliquée aux bases locale, cloud et test. Nouvelle table `CashMovement`, totaux `cashIn`/`cashOut` figés à la clôture.
+- Apports/retraits avec motif obligatoire, auteur/date, permissions de session, historique paginé et rapport de clôture enrichi. Retrait supérieur au solde attendu refusé.
+- Idempotence, audit et outbox transactionnels ; reprise de demande après réponse perdue conservée dans le navigateur. Pas de modification/suppression des mouvements ni de nouveau mouvement après clôture.
+- Validation : 34 tests unitaires/intégration, quatre parcours Edge, TypeScript, lint et build réussis. Six nouveaux scénarios d’intégration et un parcours navigateur avec simulation de réponse perdue après validation serveur.
+- Sauvegarde restaurée dans une base neuve : 27 tables / 343 lignes comparées intégralement. Captures du rapport, de l’historique et de l’impression dans `output/playwright/cash-movements-*.png`.
+- Règlements des remboursements, rapprochement bancaire et validation fiscale restent hors périmètre. Blocage Electron inchangé, non retesté.

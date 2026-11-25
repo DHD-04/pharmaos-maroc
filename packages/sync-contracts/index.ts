@@ -10,6 +10,7 @@ export const eventSchema = z
       "STOCK_ADJUSTED",
       "CASH_SESSION_OPENED",
       "CASH_SESSION_CLOSED",
+      "CASH_MOVEMENT_RECORDED",
     ]),
     payload: z.record(z.string(), z.unknown()),
   })

@@ -5,6 +5,13 @@
   justify-content: space-between;
   margin-bottom: 22px;
 }
+.cash-movements .table-scroll {
+  overflow-x: auto;
+}
+.cash-movements td {
+  overflow-wrap: anywhere;
+  max-width: 320px;
+}
 .cash-toolbar label {
   flex: 1;
   max-width: 450px;

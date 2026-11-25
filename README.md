@@ -16,7 +16,7 @@ Pour une installation neuve, suivre [INSTALLATION](docs/INSTALLATION.md). Pour l
 
 - Sessions révocables, mots de passe bcrypt, permissions backend et audit des mutations.
 - Catalogue avec recherche nom/code-barres, filtre, pagination, édition, désactivation et historique des prix.
-- Sessions de caisse : ouverture, fond initial, comptage, écarts justifiés, clôture et rapport imprimable ([guide](docs/CASH_SESSIONS.md)).
+- Sessions de caisse : ouverture, fond initial, apports/retraits justifiés, historique des mouvements, comptage, écarts, clôture et rapport imprimable ([guide](docs/CASH_SESSIONS.md)).
 - POS : scanner clavier, panier, espèces, carte enregistrée après confirmation du TPE externe, reçu imprimable.
 - Vente transactionnelle : lots FEFO, péremption, contrôle d’ordonnance, paiement, mouvements, audit, outbox.
 - Idempotence des ventes ; verrou PostgreSQL par officine contre la survente concurrente.

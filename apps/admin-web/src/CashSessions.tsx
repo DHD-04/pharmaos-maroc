@@ -5,6 +5,7 @@ import { Printer, Plus, LockKeyhole } from "lucide-react";
 import { Button } from "../../../packages/ui/button";
 import { api, mad } from "./api";
 import "./cash.css";
+import CashMovements from "./CashMovements";
 const stamp = (s: string) =>
   new Intl.DateTimeFormat("fr-MA", {
     dateStyle: "medium",
@@ -77,9 +78,9 @@ export default function CashSessions({
       </div>
       <p className="info">
         Les espèces attendues comprennent le fond initial et les ventes en
-        espèces, nettes de monnaie rendue. Les cartes sont séparées. Un
-        remboursement « dû » n’est pas une sortie d’argent et n’est pas déduit
-        automatiquement.
+        espèces, nettes de monnaie rendue, plus les apports et moins les
+        retraits. Les cartes sont séparées. Un remboursement « dû » n’est pas
+        une sortie d’argent et n’est pas déduit automatiquement.
       </p>
       {(registers.error || history.error || detail.error || error) && (
         <p role="alert" className="error">
@@ -206,6 +207,11 @@ export default function CashSessions({
                 <div className="stats">
                   <Summary label="Fond initial" value={s.openingAmount} />
                   <Summary label="Ventes espèces" value={s.cashSales || "0"} />
+                  <Summary label="Apports d’espèces" value={s.cashIn || "0"} />
+                  <Summary
+                    label="Retraits d’espèces"
+                    value={s.cashOut || "0"}
+                  />
                   <Summary
                     label="Ventes carte (TPE)"
                     value={s.cardSales || "0"}
@@ -244,6 +250,12 @@ export default function CashSessions({
                   </>
                 )}
               </div>
+              <CashMovements
+                key={s.id}
+                session={s}
+                actor={actor}
+                notify={notify}
+              />
               {!s.closedAt && (
                 <>
                   <Button

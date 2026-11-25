@@ -1,6 +1,6 @@
 # Résultats de validation
 
-Exécutés les 21–24 novembre 2026 sur Windows, Node 24.14.1 et PostgreSQL 18.1. **28 tests métier/intégration réussis, 3 tests navigateur réussis. Le test Electron reste bloqué par la politique Windows Device Guard (code 4551).**
+Exécutés les 21–25 novembre 2026 sur Windows, Node 24.14.1 et PostgreSQL 18.1. **34 tests métier/intégration réussis, 4 tests navigateur réussis. Le test Electron reste bloqué par la politique Windows Device Guard (code 4551).**
 
 ## Commandes réellement exécutées
 
@@ -13,11 +13,11 @@ Exécutés les 21–24 novembre 2026 sur Windows, Node 24.14.1 et PostgreSQL 18.
 | `pnpm typecheck` | Réussi |
 | `pnpm lint` | Réussi, aucune erreur |
 | `pnpm build` | 3 builds réussis : web, API locale, API cloud |
-| `pnpm test` | 5 tests unitaires + 23 tests d’intégration réussis |
-| Playwright `pos.spec.ts` | 3 tests Edge réussis |
+| `pnpm test` | 5 tests unitaires + 29 tests d’intégration réussis |
+| Playwright `pos.spec.ts` | 4 tests Edge réussis |
 | `pnpm desktop:build` | Exécutable Windows produit dans release/win-unpacked |
 | Playwright `desktop.spec.ts` | Échec de lancement : Device Guard, code 4551 |
-| Sauvegarde / restauration logique | 26 tables, 258 lignes comparées intégralement avec succès (22 novembre) |
+| Sauvegarde / restauration logique | 27 tables, 343 lignes comparées intégralement avec succès (25 novembre) |
 | Lanceur intégré | PostgreSQL et les deux API démarrés avec succès |
 
 Le binaire officiel Electron a été contrôlé avec son SHA-256 fourni dans le paquet Electron avant extraction. La construction ne prouve pas le lancement : le blocage Device Guard est explicitement conservé dans le bilan.
@@ -64,7 +64,7 @@ Captures : `output/playwright/login.png`, `dashboard.png`, `pos.png`, `receipt.p
 
 ## Limites de preuve
 
-Ni Docker Compose ni GitHub Actions n’ont été exécutés dans leur environnement cible. Pas de test de charge, de panne électrique, de WAN réel, de matériel POS ni d’audit indépendant. L’absence d’accès au cloud est simulée en arrêtant son service, sans désactiver le réseau de l’utilisateur. Le build Vite signale un bundle principal d’environ 952 kB avant gzip ; découpage à améliorer. Prisma signale la dépréciation de sa configuration package.json pour une future migration majeure.
+Ni Docker Compose ni GitHub Actions n’ont été exécutés dans leur environnement cible. Pas de test de charge, de panne électrique, de WAN réel, de matériel POS ni d’audit indépendant. L’absence d’accès au cloud est simulée en arrêtant son service, sans désactiver le réseau de l’utilisateur. Le build Vite signale un bundle principal d’environ 967 kB avant gzip ; découpage à améliorer. Prisma signale la dépréciation de sa configuration package.json pour une future migration majeure.
 
 ## Extension caisse — 24 novembre
 
@@ -73,3 +73,9 @@ Six scénarios d’intégration ajoutés : ouverture idempotente/unicité SQL, d
 Un parcours E2E supplémentaire ouvre à 200 MAD, vend à 12,50 MAD, refuse un comptage à 210 MAD sans motif, accepte ensuite l’écart justifié de −2,50 MAD et vérifie le blocage de la nouvelle vente. Le rapport reste consultable et le mode impression masque navigation/historique. Captures : cash-close.png et cash-close-print.png.
 
 Initialisation vérifiée dans une pharmacie fictive isolée de la base de test : trois ventes de démonstration, une session ouverte et les trois ventes correctement rattachées à cette session.
+
+## Mouvements d’espèces — 25 novembre
+
+Six scénarios d’intégration supplémentaires : calcul décimal et clôture figée, répétitions/conflits/audit/livraison cloud unique, permissions/isolation/validation SQL, retraits concurrents sans solde négatif, concurrence mouvement/clôture, historique paginé sans doublons.
+
+Le quatrième parcours navigateur ouvre à 200 MAD, apporte 50 MAD et simule une réponse perdue après validation serveur. Après rechargement et nouvelle tentative, un seul mouvement existe. Un retrait de 300 MAD est refusé ; un retrait de 20 MAD est accepté. La clôture à 230 MAD conserve les deux totaux et masque le formulaire. Le rapport imprimé inclut les totaux et exclut l’historique paginé. Captures : `cash-movements-report.png`, `cash-movements-history.png`, `cash-movements-print.png`.

@@ -61,3 +61,10 @@ Erreurs locales : 400 validation, 401 session absente, 403 droit/CSRF/contrôle 
 - POST cash/sessions/:id/close : {countedAmount: chaîne MAD, reason: chaîne} ; auteur de l’ouverture ou administrateur ; motif de cinq caractères minimum en cas d’écart.
 
 Une nouvelle vente exige cashSessionId. Une répétition de vente historique déjà validée reste reconnue sans ce champ. Les clôtures n’exécutent aucun remboursement. Types cloud ajoutés : CASH_SESSION_OPENED, CASH_SESSION_CLOSED.
+
+## Mouvements d’espèces
+
+- `POST cash/sessions/:id/movements` : `{idempotencyKey: UUID, kind: "IN" | "OUT", amount: "50.00", reason: "Apport de monnaie"}`. Droit `sell`, auteur de l’ouverture ou administrateur. Montant strictement positif, au plus huit chiffres entiers et deux décimales ; motif nettoyé de 5 à 500 caractères.
+- `GET cash/sessions/:id/movements?page=1` : `{items, total, page}`, 20 mouvements par page, plus récents en premier ; droit `sell` et isolation par pharmacie.
+
+Une répétition avec la même clé et le même contenu normalisé renvoie le mouvement initial, y compris après clôture. Un autre contenu, une session fermée pour une nouvelle demande ou un retrait dépassant le solde attendu renvoie 409. Aucun endpoint d’édition/suppression. Les détails courants et clôturés incluent `cashIn` et `cashOut`. L’événement cloud `CASH_MOVEMENT_RECORDED` contient le mouvement et suit le protocole d’idempotence habituel.

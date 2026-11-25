@@ -141,9 +141,11 @@ test("session de caisse : ouverture, vente, comptage avec écart et clôture", a
     fullPage: true,
   });
   await page.emulateMedia({ media: "print" });
-  await expect(page.locator('.app aside')).toBeHidden();
-  await expect(page.getByRole('heading',{name:'Historique des sessions'})).toBeHidden();
-  await page.locator('.cash-report').screenshot({
+  await expect(page.locator(".app aside")).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Historique des sessions" }),
+  ).toBeHidden();
+  await page.locator(".cash-report").screenshot({
     path: "output/playwright/cash-close-print.png",
   });
   await page.emulateMedia({ media: "screen" });
@@ -154,6 +156,97 @@ test("session de caisse : ouverture, vente, comptage avec écart et clôture", a
   await expect(
     page.getByRole("button", { name: "Confirmer le paiement", exact: true }),
   ).toBeDisabled();
+});
+test("mouvements : apport, retrait refusé, réponse perdue et clôture", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Mot de passe").fill(process.env.SEED_PASSWORD!);
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Sessions de caisse", exact: true })
+    .click();
+  const name = "Caisse mouvements E2E " + Date.now();
+  await page.getByLabel("Nom de la nouvelle caisse").fill(name);
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Ouvrir une session" }),
+  ).toBeVisible();
+  await page.getByLabel("Fond initial en espèces (MAD)").fill("200.00");
+  await page
+    .getByRole("button", { name: "Ouvrir la caisse", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Session en cours · " + name }),
+  ).toBeVisible();
+  await page.getByLabel("Montant du mouvement (MAD)").fill("50.00");
+  await page
+    .getByLabel("Motif du mouvement")
+    .fill("Apport de monnaie de démonstration");
+  // The server commits, then the response is lost. Retry after reload must retain the key.
+  await page.route("**/api/v1/cash/sessions/*/movements", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch();
+    expect(response.status()).toBe(201);
+    await route.abort("failed");
+  });
+  await page
+    .getByRole("button", { name: "Enregistrer le mouvement", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Réessayer le mouvement" }),
+  ).toBeEnabled();
+  await expect(page.locator(".cash-movements [role=alert]")).toBeVisible();
+  await page.unroute("**/api/v1/cash/sessions/*/movements");
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Réessayer le mouvement" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Réessayer le mouvement" }).click();
+  await expect(page.locator(".cash-movements tbody tr")).toHaveCount(1);
+  await expect(page.locator(".cash-report")).toContainText("250,00");
+  await page.getByLabel("Type de mouvement").selectOption("OUT");
+  await page.getByLabel("Montant du mouvement (MAD)").fill("300.00");
+  await page
+    .getByLabel("Motif du mouvement")
+    .fill("Dépôt au coffre de démonstration");
+  await page
+    .getByRole("button", { name: "Enregistrer le mouvement", exact: true })
+    .click();
+  await expect(page.locator(".cash-movements [role=alert]")).toContainText(
+    "Retrait supérieur",
+  );
+  await page.getByLabel("Montant du mouvement (MAD)").fill("20.00");
+  await page
+    .getByRole("button", { name: "Enregistrer le mouvement", exact: true })
+    .click();
+  await expect(page.locator(".cash-movements tbody tr")).toHaveCount(2);
+  await expect(page.locator(".cash-report")).toContainText("230,00");
+  await page.getByLabel("Espèces réellement comptées (MAD)").fill("230.00");
+  await page
+    .getByRole("button", { name: "Confirmer la clôture", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Rapport de clôture · " + name }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Enregistrer le mouvement", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator(".cash-report")).toContainText("Apports d’espèces");
+  await expect(page.locator(".cash-report")).toContainText("50,00");
+  await expect(page.locator(".cash-report")).toContainText("20,00");
+  await expect(page.locator(".toast")).toBeHidden({ timeout: 10000 });
+  await page
+    .locator(".cash-report")
+    .screenshot({ path: "output/playwright/cash-movements-report.png" });
+  await page
+    .locator(".cash-movements")
+    .screenshot({ path: "output/playwright/cash-movements-history.png" });
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".cash-movements")).toBeHidden();
+  await page
+    .locator(".cash-report")
+    .screenshot({ path: "output/playwright/cash-movements-print.png" });
 });
 test("formulaire produit : création, modification et recherche persistée", async ({
   page,

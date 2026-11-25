@@ -17,10 +17,30 @@ import {
   sessionHistory,
   openSession,
   closeSession,
+  recordMovement,
+  movementHistory,
 } from "./cash";
 @Controller("api/v1/cash")
 @UseGuards(AuthGuard)
 export class CashController {
+  @Post("sessions/:id/movements") movement(
+    @Req() r: any,
+    @Param("id") id: string,
+    @Body() b: unknown,
+  ) {
+    return recordMovement(r.actor, z.uuid().parse(id), b);
+  }
+  @Get("sessions/:id/movements") movements(
+    @Req() r: any,
+    @Param("id") id: string,
+    @Query("page") page = "1",
+  ) {
+    return movementHistory(
+      r.actor,
+      z.uuid().parse(id),
+      z.coerce.number().int().min(1).max(100000).parse(page),
+    );
+  }
   @Get("registers") registers(@Req() r: any) {
     return listRegisters(r.actor);
   }

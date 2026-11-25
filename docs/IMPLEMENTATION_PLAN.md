@@ -15,3 +15,7 @@ Priorité : intégrité et contrôles backend avant confort d'interface. Aucune 
 ## Jalon choisi le 22 novembre — finalisation le 24 novembre
 
 Ouverture/clôture des caisses, rattachement des ventes, comptage, écarts justifiés, historique, audit/outbox et tests de concurrence. Migration additive après sauvegarde ; contrôle navigateur et rapport imprimable.
+
+## Jalon choisi le 25 novembre
+
+Apports/retraits d’espèces justifiés, droits par session, historique paginé, audit/outbox, idempotence avec reprise réseau, montants intégrés à la clôture, tests de concurrence et restauration des sauvegardes.

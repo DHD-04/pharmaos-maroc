@@ -286,6 +286,237 @@ describe("API réelle avec PostgreSQL", () => {
       }),
     ).toBe(1);
   });
+  it("mouvements : addition exacte, clôture figée et répétition après clôture", async () => {
+    const { session } = await freshCash("200.00");
+    const path = `cash/sessions/${session.id}`;
+    const input = {
+      idempotencyKey: randomUUID(),
+      kind: "IN",
+      amount: "50.10",
+      reason: "Apport de monnaie",
+    };
+    const added = await request(path + "/movements", "POST", input);
+    expect(added.status).toBe(201);
+    expect(
+      (
+        await request(path + "/movements", "POST", {
+          ...input,
+          idempotencyKey: randomUUID(),
+          kind: "OUT",
+          amount: "20.05",
+          reason: "Dépôt au coffre",
+        })
+      ).status,
+    ).toBe(201);
+    const p = await product();
+    expect(
+      (
+        await request("sales", "POST", {
+          ...saleBody(p.id),
+          cashSessionId: session.id,
+        })
+      ).status,
+    ).toBe(201);
+    const detail = await request(path);
+    expect(detail.body.expectedAmount).toBe("242.40");
+    expect(detail.body.cashIn).toBe("50.10");
+    expect(detail.body.cashOut).toBe("20.05");
+    const closed = await request(path + "/close", "POST", {
+      countedAmount: "242.40",
+    });
+    expect(closed.status).toBe(201);
+    expect(Number(closed.body.difference)).toBe(0);
+    expect(Number(closed.body.cashIn)).toBe(50.1);
+    expect(Number(closed.body.cashOut)).toBe(20.05);
+    expect((await request(path + "/movements", "POST", input)).body.id).toBe(
+      added.body.id,
+    );
+    expect(
+      (
+        await request(path + "/movements", "POST", {
+          ...input,
+          idempotencyKey: randomUUID(),
+        })
+      ).status,
+    ).toBe(409);
+    expect((await request(path)).body).toMatchObject(closed.body);
+  });
+  it("mouvements : double clic, conflit de clé, audit unique et livraison cloud", async () => {
+    const { session } = await freshCash();
+    const path = `cash/sessions/${session.id}/movements`;
+    const input = {
+      idempotencyKey: randomUUID(),
+      kind: "IN",
+      amount: "25.00",
+      reason: "Apport de monnaie",
+    };
+    const results = await Promise.all([
+      request(path, "POST", input),
+      request(path, "POST", input),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([201, 201]);
+    const id = results[0].body.id;
+    expect(results[1].body.id).toBe(id);
+    expect(
+      (await request(path, "POST", { ...input, amount: "26.00" })).status,
+    ).toBe(409);
+    expect(
+      await db.cashMovement.count({ where: { sessionId: session.id } }),
+    ).toBe(1);
+    expect(
+      await db.auditLog.count({
+        where: { entityId: id, action: "CASH_MOVEMENT_RECORDED" },
+      }),
+    ).toBe(1);
+    const events = await db.outboxEvent.findMany({
+      where: {
+        pharmacyId,
+        type: "CASH_MOVEMENT_RECORDED",
+        payload: { path: ["id"], equals: id },
+      },
+    });
+    expect(events).toHaveLength(1);
+    const e = events[0];
+    const envelope = { id: e.id, pharmacyId, type: e.type, payload: e.payload };
+    expect(
+      (await cloudRequest("events", "POST", { events: [envelope] })).status,
+    ).toBe(201);
+    expect(
+      (await cloudRequest("events", "POST", { events: [envelope] })).status,
+    ).toBe(201);
+    expect(await db.inboxEvent.count({ where: { id: e.id } })).toBe(1);
+  });
+  it("mouvements : isolation, auteur de session et validation des montants", async () => {
+    const { session } = await freshCash("100", cashier);
+    const path = `cash/sessions/${session.id}/movements`;
+    const input = {
+      idempotencyKey: randomUUID(),
+      kind: "IN",
+      amount: "10.00",
+      reason: "Apport de monnaie",
+    };
+    for (const [cookie, status] of [
+      [other, 404],
+      [stock, 403],
+      [pharmacist, 403],
+    ] as const)
+      expect((await request(path, "POST", input, cookie)).status).toBe(status);
+    expect((await request(path, "GET", undefined, other)).status).toBe(404);
+    expect((await request(path, "GET", undefined, stock)).status).toBe(403);
+    for (const amount of ["0", "-1", "1.001", "100000000.00", "NaN"])
+      expect(
+        (await request(path, "POST", { ...input, amount }, cashier)).status,
+      ).toBe(400);
+    expect(
+      (await request(path, "POST", { ...input, reason: "     " }, cashier))
+        .status,
+    ).toBe(400);
+    expect(
+      (await request(path, "POST", { ...input, kind: "INVALID" }, cashier))
+        .status,
+    ).toBe(400);
+    expect((await request(path, "POST", input, cashier)).status).toBe(201);
+    expect(
+      (
+        await request(
+          path,
+          "POST",
+          { ...input, idempotencyKey: randomUUID() },
+          admin,
+        )
+      ).status,
+    ).toBe(201);
+    const m = await db.cashMovement.findFirstOrThrow({
+      where: { sessionId: session.id },
+    });
+    await expect(
+      db.cashMovement.create({
+        data: {
+          ...m,
+          id: randomUUID(),
+          idempotencyKey: randomUUID(),
+          amount: "-1",
+        },
+      }),
+    ).rejects.toThrow();
+  });
+  it("mouvements : deux retraits concurrents ne rendent jamais le solde négatif", async () => {
+    const { session } = await freshCash("100");
+    const path = `cash/sessions/${session.id}/movements`;
+    const input = { kind: "OUT", amount: "70.00", reason: "Dépôt au coffre" };
+    const results = await Promise.all([
+      request(path, "POST", { ...input, idempotencyKey: randomUUID() }),
+      request(path, "POST", { ...input, idempotencyKey: randomUUID() }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(
+      (await request(`cash/sessions/${session.id}`)).body.expectedAmount,
+    ).toBe("30.00");
+    expect(
+      await db.cashMovement.count({ where: { sessionId: session.id } }),
+    ).toBe(1);
+    expect(
+      (
+        await request(path, "POST", {
+          ...input,
+          amount: "30.00",
+          idempotencyKey: randomUUID(),
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (await request(`cash/sessions/${session.id}`)).body.expectedAmount,
+    ).toBe("0.00");
+  });
+  it("mouvements : concurrence avec clôture sans mouvement perdu", async () => {
+    const { session } = await freshCash("100");
+    const path = `cash/sessions/${session.id}`;
+    const [movement, closed] = await Promise.all([
+      request(path + "/movements", "POST", {
+        idempotencyKey: randomUUID(),
+        kind: "IN",
+        amount: "20.00",
+        reason: "Apport concurrent",
+      }),
+      request(path + "/close", "POST", {
+        countedAmount: "100.00",
+        reason: "Test de concurrence",
+      }),
+    ]);
+    expect(closed.status).toBe(201);
+    expect([201, 409]).toContain(movement.status);
+    expect(Number(closed.body.expectedAmount)).toBe(
+      movement.status === 201 ? 120 : 100,
+    );
+    expect(Number(closed.body.cashIn)).toBe(movement.status === 201 ? 20 : 0);
+    expect(
+      await db.cashMovement.count({ where: { sessionId: session.id } }),
+    ).toBe(movement.status === 201 ? 1 : 0);
+  });
+  it("mouvements : historique paginé sans doublons", async () => {
+    const { session } = await freshCash();
+    const path = `cash/sessions/${session.id}/movements`;
+    for (let i = 0; i < 21; i++)
+      expect(
+        (
+          await request(path, "POST", {
+            idempotencyKey: randomUUID(),
+            kind: "IN",
+            amount: "0.01",
+            reason: "Apport test pagination",
+          })
+        ).status,
+      ).toBe(201);
+    const a = await request(path);
+    const b = await request(path + "?page=2");
+    expect(a.body.total).toBe(21);
+    expect(a.body.items).toHaveLength(20);
+    expect(b.body.items).toHaveLength(1);
+    expect(
+      new Set([...a.body.items, ...b.body.items].map((m) => m.id)).size,
+    ).toBe(21);
+    expect((await request(path + "?page=0")).status).toBe(400);
+  });
   it("caisse : isole les sessions et applique les permissions", async () => {
     const c = await freshCash("0", cashier);
     expect(

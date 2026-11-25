@@ -11,6 +11,7 @@ import {
   cashOpenSchema,
   cashCloseSchema,
   cashRegisterSchema,
+  cashMovementSchema,
 } from "../../../packages/validation";
 import {
   db,
@@ -37,12 +38,95 @@ async function totals(
   const cash = cents(sum("CASH"));
   const card = cents(sum("CARD"));
   const refund = String(sum("REFUND_DUE")).replace(/^-/, "");
+  const movements = await tx.cashMovement.groupBy({
+    by: ["kind"],
+    where: { sessionId },
+    _sum: { amount: true },
+  });
+  const movementSum = (kind: string) =>
+    cents(
+      movements.find((m) => m.kind === kind)?._sum.amount?.toString() || "0",
+    );
+  const cashIn = movementSum("IN");
+  const cashOut = movementSum("OUT");
   return {
+    cashIn: money(cashIn),
+    cashOut: money(cashOut),
     cashSales: money(cash),
     cardSales: money(card),
-    expectedAmount: money(cents(opening) + cash),
+    expectedAmount: money(cents(opening) + cash + cashIn - cashOut),
     refundDue: money(cents(refund)),
   };
+}
+export async function recordMovement(a: Actor, id: string, body: unknown) {
+  requirePermission(a, "sell");
+  const input = cashMovementSchema.parse(body);
+  const amount = money(cents(input.amount));
+  const requestHash = hash({
+    sessionId: id,
+    kind: input.kind,
+    amount,
+    reason: input.reason,
+    userId: a.id,
+  });
+  return transaction(a, async (tx) => {
+    const s = await tx.cashSession.findFirst({
+      where: { id, register: { pharmacyId: a.pharmacyId } },
+    });
+    if (!s) throw new NotFoundException();
+    if (s.openedBy !== a.id && a.role !== "ADMIN")
+      throw new ForbiddenException(
+        "Seul l’employé ayant ouvert la caisse ou un administrateur peut enregistrer un mouvement",
+      );
+    const prior = await tx.cashMovement.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+    });
+    if (prior) {
+      if (prior.sessionId !== id || prior.requestHash !== requestHash)
+        throw new ConflictException("Clé de mouvement déjà utilisée");
+      return prior;
+    }
+    if (s.closedAt) throw new ConflictException("Cette session est clôturée");
+    const summary = await totals(tx, id, s.openingAmount.toString());
+    if (input.kind === "OUT" && cents(amount) > cents(summary.expectedAmount))
+      throw new ConflictException(
+        "Retrait supérieur aux espèces attendues dans cette caisse",
+      );
+    const m = await tx.cashMovement.create({
+      data: {
+        sessionId: id,
+        ...input,
+        amount,
+        requestHash,
+        createdBy: a.id,
+      },
+    });
+    await audit(tx, a, "CASH_MOVEMENT_RECORDED", m.id, {
+      sessionId: id,
+      kind: m.kind,
+      amount,
+      reason: m.reason,
+    });
+    await event(tx, a, "CASH_MOVEMENT_RECORDED", m);
+    return m;
+  });
+}
+export async function movementHistory(a: Actor, id: string, page: number) {
+  requirePermission(a, "sell");
+  return transaction(a, async (tx) => {
+    const s = await tx.cashSession.findFirst({
+      where: { id, register: { pharmacyId: a.pharmacyId } },
+    });
+    if (!s) throw new NotFoundException();
+    const where = { sessionId: id };
+    const items = await tx.cashMovement.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 20,
+      skip: (page - 1) * 20,
+    });
+    return { items, total: await tx.cashMovement.count({ where }), page };
+  });
 }
 export async function listRegisters(a: Actor) {
   requirePermission(a, "sell");

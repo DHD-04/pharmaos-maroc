@@ -1,6 +1,14 @@
 import { z } from "zod";
 const uuid = z.string().uuid();
 const amount = z.string().regex(/^\d{1,8}(\.\d{1,2})?$/);
+export const cashMovementSchema = z
+  .object({
+    idempotencyKey: uuid,
+    kind: z.enum(["IN", "OUT"]),
+    amount: amount.refine((v) => Number(v) > 0, "Le montant doit être positif"),
+    reason: z.string().trim().min(5).max(500),
+  })
+  .strict();
 export const cashOpenSchema = z
   .object({ registerId: uuid, openingKey: uuid, openingAmount: amount })
   .strict();

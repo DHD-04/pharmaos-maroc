@@ -47,12 +47,34 @@ test("connexion, scan clavier, encaissement, ticket, stock et navigation", async
   await expect(page.getByLabel("Quantité Sérum Démo 100 ml")).toHaveValue("2");
   await page.getByLabel("Montant reçu", { exact: true }).fill("100.00");
   await page.screenshot({ path: "output/playwright/pos.png", fullPage: true });
+  const stockSnapshot = await (
+    await page.request.get("/api/v1/products?active=true&q=DEMO0001")
+  ).json();
+  const availableLots = stockSnapshot.items[0].batches
+    .filter(
+      (b: any) =>
+        b.quantity > 0 && new Date(b.expiresAt).getTime() > Date.now(),
+    )
+    .sort(
+      (a: any, b: any) =>
+        new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime(),
+    );
+  const expectedLots: string[] = [];
+  let remaining = 2;
+  for (const b of availableLots) {
+    const used = Math.min(remaining, b.quantity);
+    if (used) expectedLots.push(b.number + " × " + used);
+    remaining -= used;
+    if (!remaining) break;
+  }
+  expect(remaining).toBe(0);
   await page.getByRole("button", { name: "Confirmer le paiement" }).click();
   await expect(
     page.getByRole("dialog", { name: "Reçu de vente" }),
   ).toBeVisible();
   await expect(page.locator(".receipt")).toContainText("25,00");
-  await expect(page.locator(".receipt")).toContainText("DEMO-1-1");
+  for (const lot of expectedLots)
+    await expect(page.locator(".receipt")).toContainText(lot);
   await page.screenshot({
     path: "output/playwright/receipt.png",
     fullPage: true,
@@ -247,6 +269,74 @@ test("mouvements : apport, retrait refusé, réponse perdue et clôture", async 
   await page
     .locator(".cash-report")
     .screenshot({ path: "output/playwright/cash-movements-print.png" });
+});
+test("commande : livraison partielle, reprise réseau et solde", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Mot de passe").fill(process.env.SEED_PASSWORD!);
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Votre officine, en un regard" }),
+  ).toBeVisible();
+  const suppliers = await (await page.request.get("/api/v1/suppliers")).json();
+  const products = await (
+    await page.request.get("/api/v1/products?active=true&q=DEMO0001")
+  ).json();
+  const product = products.items[0];
+  const response = await page.request.post("/api/v1/orders", {
+    headers: { "x-pharmaos-request": "1" },
+    data: {
+      supplierId: suppliers[0].id,
+      items: [{ productId: product.id, quantity: 4 }],
+    },
+  });
+  expect(response.status()).toBe(201);
+  const order = await response.json();
+  await page.goto("/orders");
+  const row = page
+    .getByRole("row")
+    .filter({ hasText: "#" + order.id.slice(0, 8) });
+  await row.getByRole("button", { name: "Réceptionner" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Réception des marchandises",
+  });
+  await dialog
+    .getByLabel("Quantité livrée " + product.name, { exact: true })
+    .fill("2");
+  await dialog.getByLabel("Numéro de lot").fill("PART-A-" + Date.now());
+  await dialog
+    .getByLabel("Date limite de délivrance (exclusive)")
+    .fill("2030-12-31");
+  await page.route("**/api/v1/orders/*/receive", async (route) => {
+    const r = await route.fetch();
+    expect(r.status()).toBe(201);
+    await route.abort("failed");
+  });
+  await dialog.getByRole("button", { name: "Valider cette livraison" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await page.unroute("**/api/v1/orders/*/receive");
+  await page.reload();
+  await row.getByRole("button", { name: "Réceptionner" }).click();
+  await dialog.getByRole("button", { name: "Réessayer la réception" }).click();
+  await expect(dialog.getByText(/Réception #/)).toHaveCount(1);
+  await expect(row).toContainText("Partiellement réceptionnée");
+  await expect(row).toContainText("2/4 reçus");
+  await dialog
+    .getByLabel("Quantité livrée " + product.name, { exact: true })
+    .fill("2");
+  await dialog.getByLabel("Numéro de lot").fill("PART-B-" + Date.now());
+  await dialog
+    .getByLabel("Date limite de délivrance (exclusive)")
+    .fill("2030-12-31");
+  await dialog.getByRole("button", { name: "Valider cette livraison" }).click();
+  await expect(dialog.getByText(/Réception #/)).toHaveCount(2);
+  await expect(row).toContainText("4/4 reçus");
+  await expect(
+    dialog.getByRole("button", { name: "Valider cette livraison" }),
+  ).toHaveCount(0);
+  await expect(page.locator(".toast")).toBeHidden({ timeout: 10000 });
+  await dialog.screenshot({ path: "output/playwright/partial-receipts.png" });
 });
 test("formulaire produit : création, modification et recherche persistée", async ({
   page,

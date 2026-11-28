@@ -103,6 +103,7 @@ export const orderSchema = z
   );
 export const receiptSchema = z
   .object({
+    idempotencyKey: uuid,
     batches: z
       .array(
         z.object({

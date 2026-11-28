@@ -37,7 +37,7 @@ Inventaire : `{"batchId":"UUID","quantity":12,"reason":"Comptage physique"}`.
 
 Commande : `{"supplierId":"UUID","items":[{"productId":"UUID","quantity":10}]}`.
 
-Réception : `{"batches":[{"productId":"UUID","number":"LOT-FICTIF","quantity":10,"expiresAt":"2028-01-01T00:00:00.000Z"}]}`. La somme par produit doit égaler la commande ; plusieurs lots par article sont acceptés par l’API.
+Réception : `{"idempotencyKey":"UUID","batches":[{"productId":"UUID","number":"LOT-FICTIF","quantity":10,"expiresAt":"2028-01-01T00:00:00.000Z"}]}`. Chaque livraison peut porter sur une partie des articles et quantités. La somme par produit ne doit pas dépasser le reliquat ; plusieurs lots sont acceptés. Une clé identique avec le même contenu et auteur renvoie la réception existante, même après livraison complète. GET orders inclut receipts.batches et les quantités livrées initiales (receivedQuantity). Voir PARTIAL_RECEIPTS.md.
 
 ## Cloud
 

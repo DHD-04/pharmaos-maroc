@@ -5,7 +5,7 @@ Cette livraison est un MVP de développement démontrable, pas le produit commer
 - Aucune validation métier, réglementaire, fiscale, clinique ou de protection des données réalisée. Les prix et produits sont fictifs.
 - Cloud démontré sur la machine locale : transport, journal immuable et reprise testés. Pas de déploiement externe, provisioning SaaS, projection de stock cloud, catalogue descendant ou restauration depuis le cloud.
 - Arabe partiel : navigation et RTL présents, traduction intégrale et validation linguistique restantes.
-- Réception complète uniquement ; pas de reliquats, commande annulable, facture fournisseur ni rapprochement comptable. L’API accepte plusieurs lots par article, le formulaire un seul.
+- Réceptions partielles et reliquats intégrés ; pas d’annulation de commande, de retour fournisseur, de facture fournisseur ni de rapprochement comptable. L’API accepte plusieurs lots par article, le formulaire un seul par réception.
 - Annulation complète de vente : remboursement dû enregistré, stock réintégré après confirmation humaine. Pas de retour partiel, quarantaine ni remboursement bancaire automatique.
 - Tickets simples configurés via nom/adresse/téléphone. Pas de facture fiscale numérotée conforme, taxes détaillées, avoir légal, modèle de ticket personnalisable ou preuve d’impression matérielle.
 - Ouverture/clôture, comptage, écarts et apports/retraits justifiés intégrés. Restent : règlements des remboursements, rapprochement bancaire, tiroir-caisse matériel, vente mise en attente et clôture fiscale homologuée.

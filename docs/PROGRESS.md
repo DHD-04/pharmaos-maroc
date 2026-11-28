@@ -70,3 +70,13 @@ Le plan sur sept jours n’a pas créé de tâche planifiée. Aucun travail entr
 - Validation : 34 tests unitaires/intégration, quatre parcours Edge, TypeScript, lint et build réussis. Six nouveaux scénarios d’intégration et un parcours navigateur avec simulation de réponse perdue après validation serveur.
 - Sauvegarde restaurée dans une base neuve : 27 tables / 343 lignes comparées intégralement. Captures du rapport, de l’historique et de l’impression dans `output/playwright/cash-movements-*.png`.
 - Règlements des remboursements, rapprochement bancaire et validation fiscale restent hors périmètre. Blocage Electron inchangé, non retesté.
+
+## 28 novembre 2026 — Réceptions partielles
+
+- Sauvegarde préalable : 361 lignes. Deux migrations additives aux bases locale, cloud et test, sans réinitialisation.
+- Livraisons partielles, quantités reçues/restantes, statut intermédiaire et historique par commande. Quantités livrées conservées indépendamment des ventes.
+- Clé de requête obligatoire, reprise après réponse perdue, droits et isolation, refus des dépassements, audit/outbox transactionnels.
+- Même lot permis sur plusieurs arrivages avec date cohérente ; chaque arrivée conserve sa propre référence et son mouvement.
+- TypeScript, lint, trois builds, 37 tests métier/intégration et cinq tests Edge réussis. Capture de réception contrôlée.
+- Sauvegarde restaurée : 27 tables / 487 lignes identiques. Guides et API actualisés.
+- Restent notamment : retours fournisseur, annulations de commande, factures fournisseur et pagination des gros historiques. Blocage Electron inchangé.

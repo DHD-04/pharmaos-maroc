@@ -356,22 +356,40 @@ export async function createOrder(a: Actor, body: unknown) {
 export async function receive(a: Actor, id: string, body: unknown) {
   requirePermission(a, "stock");
   const input = receiptSchema.parse(body);
+  const requestHash = hash({
+    orderId: id,
+    userId: a.id,
+    batches: input.batches,
+  });
   return transaction(a, async (tx) => {
     const order = await tx.purchaseOrder.findFirst({
       where: { id, pharmacyId: a.pharmacyId },
-      include: { items: true },
+      include: { items: true, receipts: { include: { batches: true } } },
     });
     if (!order) throw new NotFoundException();
-    if (order.status !== "ORDERED")
+    const prior = await tx.purchaseReceipt.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+    });
+    if (prior) {
+      if (prior.orderId !== id || prior.requestHash !== requestHash)
+        throw new ConflictException("Clé de réception déjà utilisée");
+      return prior;
+    }
+    if (!["ORDERED", "PARTIALLY_RECEIVED"].includes(order.status))
       throw new ConflictException("Commande déjà réceptionnée");
+    const received = (productId: string) =>
+      order.receipts
+        .flatMap((r) => r.batches)
+        .filter((b) => b.productId === productId)
+        .reduce((sum, b) => sum + b.receivedQuantity, 0);
+    const incoming = (productId: string) =>
+      input.batches
+        .filter((b) => b.productId === productId)
+        .reduce((sum, b) => sum + b.quantity, 0);
     for (const i of order.items)
-      if (
-        input.batches
-          .filter((b) => b.productId === i.productId)
-          .reduce((s, b) => s + b.quantity, 0) !== i.quantity
-      )
+      if (received(i.productId) + incoming(i.productId) > i.quantity)
         throw new BadRequestException(
-          "La réception doit correspondre à la commande complète",
+          "La réception dépasse la quantité restant à recevoir",
         );
     for (const b of input.batches)
       if (
@@ -379,8 +397,26 @@ export async function receive(a: Actor, id: string, body: unknown) {
         new Date(b.expiresAt) <= new Date()
       )
         throw new BadRequestException("Lot périmé ou produit hors commande");
-    const receipt = await tx.purchaseReceipt.create({ data: { orderId: id } });
+    const receipt = await tx.purchaseReceipt.create({
+      data: {
+        orderId: id,
+        idempotencyKey: input.idempotencyKey,
+        requestHash,
+        createdBy: a.id,
+      },
+    });
     for (const b of input.batches) {
+      const existing = await tx.stockBatch.findFirst({
+        where: {
+          productId: b.productId,
+          number: b.number,
+          expiresAt: { not: new Date(b.expiresAt) },
+        },
+      });
+      if (existing)
+        throw new ConflictException(
+          "Ce numéro de lot possède déjà une autre date limite",
+        );
       const batch = await tx.stockBatch.create({
         data: {
           ...b,
@@ -401,7 +437,13 @@ export async function receive(a: Actor, id: string, body: unknown) {
     }
     await tx.purchaseOrder.update({
       where: { id },
-      data: { status: "RECEIVED" },
+      data: {
+        status: order.items.every(
+          (i) => received(i.productId) + incoming(i.productId) === i.quantity,
+        )
+          ? "RECEIVED"
+          : "PARTIALLY_RECEIVED",
+      },
     });
     await audit(tx, a, "STOCK_RECEIVED", receipt.id);
     await event(tx, a, "STOCK_RECEIVED", {

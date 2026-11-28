@@ -14,7 +14,7 @@ Le produit `DEMO0006` nécessite une ordonnance. Les comptes administrateur et c
 ## Stock et achats
 
 - Produits : créer/modifier, désactiver, choisir catégorie et fournisseur ; la modification de prix ajoute une entrée à l’historique.
-- Commandes : sélectionner fournisseur et plusieurs produits. Une commande enregistrée peut être réceptionnée intégralement avec numéros de lots et limites de délivrance.
+- Commandes : sélectionner fournisseur et plusieurs produits. Une commande enregistrée peut être réceptionnée en une ou plusieurs livraisons avec numéros de lots et limites de délivrance.
 - Stock : l’inventaire saisit une quantité absolue et un motif. Le mouvement enregistre la différence et l’utilisateur.
 - Péremptions : les lots échus sont visibles mais ne peuvent pas être vendus.
 - Historique : consulter et réimprimer un ticket ; annuler avec un rôle habilité et un motif. Confirmer au préalable que les articles sont aptes à réintégrer le stock. Le remboursement monétaire doit être réalisé et contrôlé séparément.
@@ -28,3 +28,7 @@ Le réseau Internet peut être coupé ; conserver le serveur local et le LAN. Le
 L’administrateur crée et désactive les comptes. La désactivation révoque les sessions. Les droits sont vérifiés par le backend même si une route est ouverte directement. Le sélecteur arabe change le sens de lecture et les libellés de navigation ; les formulaires restent partiellement en français, avec avertissement visible.
 
 Pour le comptage, les écarts, les droits de clôture et les remboursements dus, voir [le guide des sessions de caisse](CASH_SESSIONS.md).
+
+## Livraisons en plusieurs fois
+
+Dans Commandes & réceptions, saisir les quantités effectivement livrées. Le tableau conserve le reçu et le restant ; les réceptions précédentes restent consultables. Voir [le guide des réceptions partielles](PARTIAL_RECEIPTS.md).

@@ -233,7 +233,10 @@ class ApiController {
       include: {
         supplier: true,
         items: { include: { product: true } },
-        receipts: true,
+        receipts: {
+          include: { batches: true },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        },
       },
       orderBy: { createdAt: "desc" },
       take: 200,

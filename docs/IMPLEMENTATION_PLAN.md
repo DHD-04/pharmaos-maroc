@@ -19,3 +19,7 @@ Ouverture/clôture des caisses, rattachement des ventes, comptage, écarts justi
 ## Jalon choisi le 25 novembre
 
 Apports/retraits d’espèces justifiés, droits par session, historique paginé, audit/outbox, idempotence avec reprise réseau, montants intégrés à la clôture, tests de concurrence et restauration des sauvegardes.
+
+## Jalon du 28 novembre
+
+Réceptions partielles, suivi des reliquats, historique des livraisons, protection contre les doubles réceptions et traitement concurrent. Sauvegarde avant migrations et vérifications métier/navigateur.

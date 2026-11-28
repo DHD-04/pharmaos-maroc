@@ -132,10 +132,14 @@ model PurchaseOrderItem {
 }
 model PurchaseReceipt {
   id String @id @default(uuid()) @db.Uuid
-  orderId String @unique @db.Uuid
+  orderId String @db.Uuid
+  idempotencyKey String? @unique @db.Uuid
+  requestHash String?
+  createdBy String? @db.Uuid
   order PurchaseOrder @relation(fields:[orderId], references:[id])
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   batches StockBatch[]
+  @@index([orderId])
 }
 model StockBatch {
   id String @id @default(uuid()) @db.Uuid
@@ -150,7 +154,7 @@ model StockBatch {
   receipt PurchaseReceipt? @relation(fields:[receiptId], references:[id])
   movements StockMovement[]
   allocations SaleItemBatch[]
-  @@unique([productId,number])
+  @@index([productId,number])
   @@index([productId,expiresAt])
 }
 model StockMovement {

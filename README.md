@@ -55,3 +55,5 @@ pnpm backup
 - [Cahier des charges original](docs/CAHIER_DES_CHARGES.md), [plan](docs/IMPLEMENTATION_PLAN.md)
 
 Captures réelles : `output/playwright/`. Sources dans `apps/` et `packages/`. Les secrets, les données PostgreSQL, les dépendances et les builds sont exclus de Git.
+
+Réceptions partielles et suivi des reliquats : [guide](docs/PARTIAL_RECEIPTS.md).

@@ -1,3 +1,4 @@
+import OrderReceipt, { receivedQuantity } from "./OrderReceipt";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -1682,7 +1683,15 @@ function Orders() {
                       <td>{date(o.createdAt)}</td>
                       <td>
                         {o.items
-                          .map((i: any) => i.product.name + " × " + i.quantity)
+                          .map(
+                            (i: any) =>
+                              i.product.name +
+                              " : " +
+                              receivedQuantity(o, i.productId) +
+                              "/" +
+                              i.quantity +
+                              " reçus",
+                          )
                           .join(", ")}
                       </td>
                       <td>
@@ -1691,18 +1700,22 @@ function Orders() {
                         >
                           {o.status === "RECEIVED"
                             ? "Réceptionnée"
-                            : "Commandée"}
+                            : o.status === "PARTIALLY_RECEIVED"
+                              ? "Partiellement réceptionnée"
+                              : "Commandée"}
                         </Badge>
                       </td>
                       <td>
-                        {o.status === "ORDERED" && (
+                        {
                           <Button
                             variant="secondary"
                             onClick={() => setReceiving(o)}
                           >
-                            Réceptionner
+                            {o.status === "RECEIVED"
+                              ? "Consulter"
+                              : "Réceptionner"}
                           </Button>
-                        )}
+                        }
                       </td>
                     </tr>
                   ))}
@@ -1821,54 +1834,13 @@ function Orders() {
           title="Réception des marchandises"
           close={() => setReceiving(null)}
         >
-          <form
-            className="form"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              setBusy(true);
-              try {
-                await api("orders/" + receiving.id + "/receive", "POST", {
-                  batches: receiving.items.map((i: any) => ({
-                    productId: i.productId,
-                    quantity: i.quantity,
-                    number: f.get("lot-" + i.id),
-                    expiresAt: new Date(
-                      String(f.get("expiry-" + i.id)) + "T00:00:00Z",
-                    ).toISOString(),
-                  })),
-                });
-                await client.invalidateQueries();
-                setReceiving(null);
-                notify("Lots réceptionnés et stock mis à jour");
-              } catch (e: any) {
-                notify(e.message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <p className="info">
-              Réception complète. Un lot par article dans cette interface ;
-              plusieurs lots sont acceptés par l’API.
-            </p>
-            {receiving.items.map((i: any) => (
-              <fieldset key={i.id}>
-                <legend>
-                  {i.product.name} · {i.quantity} unités
-                </legend>
-                <label>
-                  Numéro de lot
-                  <input name={"lot-" + i.id} required />
-                </label>
-                <label>
-                  Date limite de délivrance (exclusive)
-                  <input type="date" name={"expiry-" + i.id} required />
-                </label>
-              </fieldset>
-            ))}
-            <Button disabled={busy}>Valider la réception complète</Button>
-          </form>
+          <OrderReceipt
+            key={receiving.id}
+            order={
+              orders.data?.find((o: any) => o.id === receiving.id) || receiving
+            }
+            notify={notify}
+          />
         </Modal>
       )}
     </>

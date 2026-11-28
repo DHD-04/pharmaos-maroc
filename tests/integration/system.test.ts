@@ -949,6 +949,7 @@ describe("API réelle avec PostgreSQL", () => {
     });
     expect(order.status).toBe(201);
     const input = {
+      idempotencyKey: randomUUID(),
       batches: [
         {
           productId: p.id,
@@ -961,7 +962,8 @@ describe("API réelle avec PostgreSQL", () => {
     expect(
       (
         await request("orders/" + order.body.id + "/receive", "POST", {
-          batches: [{ ...input.batches[0], quantity: 3 }],
+          ...input,
+          batches: [{ ...input.batches[0], quantity: 5 }],
         })
       ).status,
     ).toBe(400);
@@ -975,12 +977,192 @@ describe("API réelle avec PostgreSQL", () => {
     expect(
       (await request("orders/" + order.body.id + "/receive", "POST", input))
         .status,
-    ).toBe(409);
+    ).toBe(201);
     expect(
       await db.stockBatch.count({
         where: { receipt: { orderId: order.body.id } },
       }),
     ).toBe(1);
+  });
+  it("réceptions partielles : reliquat indépendant du stock vendu, plusieurs articles et clôture", async () => {
+    const p = await product({ qty: 0 });
+    const q = await product({ qty: 0 });
+    const order = await request("orders", "POST", {
+      supplierId,
+      items: [
+        { productId: p.id, quantity: 4 },
+        { productId: q.id, quantity: 2 },
+      ],
+    });
+    const path = `orders/${order.body.id}/receive`;
+    const batch = {
+      productId: p.id,
+      number: "PARTIAL",
+      quantity: 2,
+      expiresAt: new Date(Date.now() + 8640000000).toISOString(),
+    };
+    const first = await request(path, "POST", {
+      idempotencyKey: randomUUID(),
+      batches: [batch],
+    });
+    expect(first.status).toBe(201);
+    expect(
+      (
+        await request(path, "POST", {
+          idempotencyKey: randomUUID(),
+          batches: [{ ...batch, expiresAt: "2031-01-01T00:00:00Z" }],
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await db.purchaseOrder.findUniqueOrThrow({
+          where: { id: order.body.id },
+        })
+      ).status,
+    ).toBe("PARTIALLY_RECEIVED");
+    expect((await request("sales", "POST", saleBody(p.id))).status).toBe(201);
+    expect(
+      (
+        await request(path, "POST", {
+          idempotencyKey: randomUUID(),
+          batches: [{ ...batch, quantity: 3 }],
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(path, "POST", {
+          idempotencyKey: randomUUID(),
+          batches: [batch, { ...batch, productId: q.id }],
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await db.purchaseOrder.findUniqueOrThrow({
+          where: { id: order.body.id },
+        })
+      ).status,
+    ).toBe("RECEIVED");
+    expect(
+      (
+        await request(path, "POST", {
+          idempotencyKey: randomUUID(),
+          batches: [batch],
+        })
+      ).status,
+    ).toBe(409);
+    const rows = (await request("orders")).body.find(
+      (o: any) => o.id === order.body.id,
+    );
+    expect(rows.receipts).toHaveLength(2);
+    expect(
+      rows.receipts
+        .flatMap((r: any) => r.batches)
+        .reduce((n: number, b: any) => n + b.receivedQuantity, 0),
+    ).toBe(6);
+  });
+  it("réceptions partielles : doublons concurrents, conflits et audit unique", async () => {
+    const p = await product({ qty: 0 });
+    const o = await request("orders", "POST", {
+      supplierId,
+      items: [{ productId: p.id, quantity: 4 }],
+    });
+    const path = `orders/${o.body.id}/receive`;
+    const input = {
+      idempotencyKey: randomUUID(),
+      batches: [
+        {
+          productId: p.id,
+          number: "DOUBLE",
+          quantity: 2,
+          expiresAt: new Date(Date.now() + 8640000000).toISOString(),
+        },
+      ],
+    };
+    const results = await Promise.all([
+      request(path, "POST", input),
+      request(path, "POST", input),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([201, 201]);
+    expect(results[0].body.id).toBe(results[1].body.id);
+    expect(
+      (
+        await request(path, "POST", {
+          ...input,
+          batches: [{ ...input.batches[0], quantity: 1 }],
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      await db.auditLog.count({
+        where: { entityId: results[0].body.id, action: "STOCK_RECEIVED" },
+      }),
+    ).toBe(1);
+    expect(
+      await db.outboxEvent.count({
+        where: {
+          pharmacyId,
+          type: "STOCK_RECEIVED",
+          payload: { path: ["receipt", "id"], equals: results[0].body.id },
+        },
+      }),
+    ).toBe(1);
+    const competing = await Promise.all([
+      request(path, "POST", { ...input, idempotencyKey: randomUUID() }),
+      request(path, "POST", { ...input, idempotencyKey: randomUUID() }),
+    ]);
+    expect(competing.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(
+      await db.purchaseReceipt.count({ where: { orderId: o.body.id } }),
+    ).toBe(2);
+  });
+  it("réceptions partielles : droits, isolation et rejet atomique d’un lot invalide", async () => {
+    const p = await product({ qty: 0 });
+    const q = await product({ qty: 0 });
+    const o = await request("orders", "POST", {
+      supplierId,
+      items: [{ productId: p.id, quantity: 4 }],
+    });
+    const path = `orders/${o.body.id}/receive`;
+    const input = {
+      idempotencyKey: randomUUID(),
+      batches: [
+        {
+          productId: p.id,
+          number: "VALID",
+          quantity: 1,
+          expiresAt: new Date(Date.now() + 8640000000).toISOString(),
+        },
+      ],
+    };
+    expect((await request(path, "POST", input, cashier)).status).toBe(403);
+    expect((await request(path, "POST", input, other)).status).toBe(404);
+    for (const invalid of [
+      { ...input.batches[0], productId: q.id },
+      { ...input.batches[0], expiresAt: "2020-01-01T00:00:00Z" },
+      { ...input.batches[0], quantity: 0 },
+    ])
+      expect(
+        (
+          await request(path, "POST", {
+            ...input,
+            batches: [input.batches[0], invalid],
+          })
+        ).status,
+      ).toBe(400);
+    expect(
+      (await request(path, "POST", { batches: input.batches })).status,
+    ).toBe(400);
+    expect(
+      await db.purchaseReceipt.count({ where: { orderId: o.body.id } }),
+    ).toBe(0);
+    expect(
+      (await db.purchaseOrder.findUniqueOrThrow({ where: { id: o.body.id } }))
+        .status,
+    ).toBe("ORDERED");
+    expect((await request(path, "POST", input, stock)).status).toBe(201);
   });
   it("annulation traçable, compensatrice et répétable sans surstock", async () => {
     const p = await product();

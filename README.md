@@ -20,13 +20,13 @@ Pour une installation neuve, suivre [INSTALLATION](docs/INSTALLATION.md). Pour l
 - POS : scanner clavier, panier, espèces, carte enregistrée après confirmation du TPE externe, reçu imprimable.
 - Vente transactionnelle : lots FEFO, péremption, contrôle d’ordonnance, paiement, mouvements, audit, outbox.
 - Idempotence des ventes ; verrou PostgreSQL par officine contre la survente concurrente.
-- Inventaire tracé, fournisseurs, commandes multiarticles et réceptions complètes atomiques.
-- Annulation compensatrice : historique préservé, stock réintégré, remboursement à traiter manuellement.
+- Inventaire tracé, fournisseurs, commandes multiarticles et réceptions partielles atomiques avec suivi des reliquats.
+- Annulation compensatrice : historique préservé, stock réintégré, règlement du remboursement tracé en espèces ou confirmé sur terminal externe.
 - Tableau de bord et rapport par période calculés depuis les ventes enregistrées.
 - Outbox locale et journal cloud authentifié/idempotent, accusés et reprise après indisponibilité.
 - Client Electron isolé ; interface servie par l’API locale.
 
-L’API cloud est démontrée **sur une seconde base locale**. Aucun serveur externe n’a été déployé. La traduction arabe est partielle ; le sens RTL est disponible.
+L’API cloud est démontrée **sur une seconde base locale**. Aucun serveur externe n’a été déployé. L’interface français/arabe et le sens RTL sont disponibles ; les données métier saisies conservent leur langue.
 
 ## Commandes
 
@@ -57,3 +57,5 @@ pnpm backup
 Captures réelles : `output/playwright/`. Sources dans `apps/` et `packages/`. Les secrets, les données PostgreSQL, les dépendances et les builds sont exclus de Git.
 
 Réceptions partielles et suivi des reliquats : [guide](docs/PARTIAL_RECEIPTS.md).
+
+Retours/quarantaine et remboursements : [guide](docs/RETURNS_REFUNDS.md). Interface [français/arabe](docs/INTERNATIONALIZATION.md). [Préparation du déploiement](docs/DEPLOYMENT.md), sauvegardes chiffrées et installation vide. Ces ajouts ne constituent pas une homologation métier ou une mise en production.

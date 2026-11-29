@@ -1015,6 +1015,19 @@ legend {
     grid-template-columns: 1fr;
   }
 }
+html[dir="rtl"] body {
+  font-family: Tahoma, Arial, sans-serif;
+}
+html[dir="rtl"] th,
+html[dir="rtl"] td {
+  text-align: start;
+}
+html[dir="rtl"] input[type="email"],
+html[dir="rtl"] input[type="number"],
+html[dir="rtl"] .mono {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
 @media (max-width: 700px) {
   .pos-layout {
     grid-template-columns: 1fr;

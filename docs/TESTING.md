@@ -1,6 +1,6 @@
 # Résultats de validation
 
-Exécutés les 21–28 novembre 2026 sur Windows, Node 24.14.1 et PostgreSQL 18.1. **37 tests métier/intégration réussis, 5 tests navigateur réussis. Le test Electron reste bloqué par la politique Windows Device Guard (code 4551).**
+Exécutés les 21–29 novembre 2026 sur Windows, Node 24.14.1 et PostgreSQL 18.1. **43 tests métier/intégration réussis, 7 tests navigateur réussis. Le test Electron reste bloqué par la politique Windows Device Guard (code 4551).**
 
 ## Commandes réellement exécutées
 
@@ -13,11 +13,11 @@ Exécutés les 21–28 novembre 2026 sur Windows, Node 24.14.1 et PostgreSQL 18.
 | `pnpm typecheck` | Réussi |
 | `pnpm lint` | Réussi, aucune erreur |
 | `pnpm build` | 3 builds réussis : web, API locale, API cloud |
-| `pnpm test` | 5 tests unitaires + 32 tests d’intégration réussis |
-| Playwright `pos.spec.ts` | 5 tests Edge réussis |
+| `pnpm test` | 6 tests unitaires + 37 tests d’intégration réussis |
+| Playwright `pos.spec.ts` | 7 tests Edge réussis |
 | `pnpm desktop:build` | Exécutable Windows produit dans release/win-unpacked |
 | Playwright `desktop.spec.ts` | Échec de lancement : Device Guard, code 4551 |
-| Sauvegarde / restauration logique | 27 tables, 487 lignes comparées intégralement avec succès (28 novembre) |
+| Sauvegarde / restauration logique | 30 tables, 598 lignes comparées intégralement après déchiffrement (29 novembre) |
 | Lanceur intégré | PostgreSQL et les deux API démarrés avec succès |
 
 Le binaire officiel Electron a été contrôlé avec son SHA-256 fourni dans le paquet Electron avant extraction. La construction ne prouve pas le lancement : le blocage Device Guard est explicitement conservé dans le bilan.
@@ -64,7 +64,7 @@ Captures : `output/playwright/login.png`, `dashboard.png`, `pos.png`, `receipt.p
 
 ## Limites de preuve
 
-Ni Docker Compose ni GitHub Actions n’ont été exécutés dans leur environnement cible. Pas de test de charge, de panne électrique, de WAN réel, de matériel POS ni d’audit indépendant. L’absence d’accès au cloud est simulée en arrêtant son service, sans désactiver le réseau de l’utilisateur. Le build Vite signale un bundle principal d’environ 970 kB avant gzip ; découpage à améliorer. Prisma signale la dépréciation de sa configuration package.json pour une future migration majeure.
+La configuration de déploiement Docker Compose a passé la validation syntaxique ; ses services et GitHub Actions n’ont pas été exécutés dans leur environnement cible. Pas de test de charge, de panne électrique, de WAN réel, de matériel POS ni d’audit indépendant. L’absence d’accès au cloud est simulée en arrêtant son service, sans désactiver le réseau de l’utilisateur. Le build Vite signale un bundle principal d’environ 1 015 kB avant gzip ; découpage à améliorer. Prisma signale la dépréciation de sa configuration package.json pour une future migration majeure.
 
 ## Extension caisse — 24 novembre
 
@@ -85,3 +85,9 @@ Le quatrième parcours navigateur ouvre à 200 MAD, apporte 50 MAD et simule une
 37 tests unitaires/intégration et 5 parcours navigateur réussis. Trois nouveaux scénarios couvrent les livraisons successives malgré les ventes, plusieurs articles, le même lot reçu plusieurs fois, les dates incompatibles, les requêtes concurrentes, le dépassement du reliquat, les permissions et les refus atomiques. Le parcours Edge simule une réponse perdue après réception, recharge puis répète sans doublon et solde la commande en deuxième livraison. Capture contrôlée : `output/playwright/partial-receipts.png`.
 
 Le test navigateur FEFO a été corrigé : le lot de démonstration initial étant épuisé, il vérifie désormais les allocations attendues d’après le stock disponible, au lieu d’un numéro figé. Sauvegarde/restauration après migration : 27 tables, 487 lignes comparées dans une base neuve.
+
+## Finalisation du 29 novembre
+
+Cinq scénarios d’intégration supplémentaires couvrent retours en quarantaine, quantités et demandes concurrentes, droits du pharmacien, lots périmés, règlements espèces/carte, plafonnement au dû, clôture concurrente et rapport net de retours. Un test unitaire vérifie chiffrement, mauvaise clé et altération. Deux parcours Edge ajoutés : retour/remboursement avec réponse perdue puis décision pharmacien ; arabe/RTL et panier conservé. Total : 43 tests métier/intégration et 7 tests navigateur réussis.
+
+Initialisation vide et refus d’écrasement testés sur une pharmacie isolée. Configuration Docker Compose validée sans afficher les secrets. Moteur Docker indisponible ; conteneurs/HTTPS non exécutés. Restauration chiffrée vérifiée : 30 tables / 598 lignes. Captures inspectées : returns-refund.png, quarantine.png, arabic-dashboard.png, arabic-cash.png.

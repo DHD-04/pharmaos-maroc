@@ -83,6 +83,9 @@ async function main() {
   const app = await NestFactory.create(CloudModule);
   app.use(helmet());
   await db.$connect();
-  await app.listen(Number(process.env.CLOUD_PORT || 4311), "127.0.0.1");
+  await app.listen(
+    Number(process.env.CLOUD_PORT || 4311),
+    process.env.LISTEN_HOST || "127.0.0.1",
+  );
 }
 void main();

@@ -80,3 +80,14 @@ Le plan sur sept jours n’a pas créé de tâche planifiée. Aucun travail entr
 - TypeScript, lint, trois builds, 37 tests métier/intégration et cinq tests Edge réussis. Capture de réception contrôlée.
 - Sauvegarde restaurée : 27 tables / 487 lignes identiques. Guides et API actualisés.
 - Restent notamment : retours fournisseur, annulations de commande, factures fournisseur et pagination des gros historiques. Blocage Electron inchangé.
+
+## 29 novembre 2026 — Retours, remboursements, arabe et exploitation
+
+- Retours partiels par allocation vendue, quarantaine séparée, décision pharmacien, refus des quantités excessives et de la remise en stock de lots périmés.
+- Règlements espèces et confirmation carte externe, sorties de caisse atomiques, solde dû, idempotence et audit/outbox. Rapports révisés nets des retours avec brut/retours visibles.
+- Traduction français/arabe des écrans et formulaires, RTL, formats locaux et conservation du panier au changement de langue. Données saisies préservées.
+- Dockerfile/Compose/HTTPS préparés et configuration Compose validée. Initialisation vide testée sans écrasement. Moteur Docker Linux non disponible : aucun lancement conteneur ni déploiement réel déclaré.
+- Sauvegarde AES-256-GCM et restauration testées : 30 tables / 598 lignes comparées. Mauvaise clé et altération refusées.
+- 43 tests métier/intégration et 7 parcours navigateur ; compilation, lint et build. Guides retours, langues et déploiement ajoutés.
+- Une exécution a été interrompue par la limite d’utilisation du contrôle automatique d’approbation ; reprise autorisée et tests relancés le 29 novembre.
+- Restent les validations externes : hôte Docker/HTTPS LAN, scanner/imprimante, distribution Electron autorisée, revue métier/réglementaire/sécurité et relecture arabe. Les autres limites fonctionnelles sont conservées dans KNOWN_LIMITATIONS.md.

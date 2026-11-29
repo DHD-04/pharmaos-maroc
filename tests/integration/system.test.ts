@@ -1164,6 +1164,290 @@ describe("API réelle avec PostgreSQL", () => {
     ).toBe("ORDERED");
     expect((await request(path, "POST", input, stock)).status).toBe(201);
   });
+  it("retours : quarantaine, doublon concurrent, quantité maximale et annulation bloquée", async () => {
+    const p = await product({ qty: 4 });
+    const sale = await request("sales", "POST", saleBody(p.id, 2));
+    const allocation = sale.body.items[0].batches[0];
+    const path = `sales/${sale.body.id}/returns`;
+    const beforeReturn = await request("dashboard");
+    const input = {
+      idempotencyKey: randomUUID(),
+      reason: "Retour client fictif",
+      lines: [{ allocationId: allocation.id, quantity: 1 }],
+    };
+    const results = await Promise.all([
+      request(path, "POST", input),
+      request(path, "POST", input),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([201, 201]);
+    expect(results[0].body.id).toBe(results[1].body.id);
+    expect(
+      (
+        await db.stockBatch.findUniqueOrThrow({
+          where: { id: allocation.batchId },
+        })
+      ).quantity,
+    ).toBe(2);
+    expect((await request(path)).body.refundDue).toBe("12.35");
+    const afterReturn = await request("dashboard");
+    expect(
+      Number(beforeReturn.body.total) - Number(afterReturn.body.total),
+    ).toBeCloseTo(12.35, 2);
+    expect(
+      Number(afterReturn.body.grossTotal) -
+        Number(afterReturn.body.returnedTotal),
+    ).toBeCloseTo(Number(afterReturn.body.total), 2);
+    expect(
+      (
+        await request(path, "POST", {
+          ...input,
+          idempotencyKey: randomUUID(),
+          lines: [{ allocationId: allocation.id, quantity: 2 }],
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await request(path, "POST", {
+          ...input,
+          reason: "Autre motif de retour",
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await request(`sales/${sale.body.id}/cancel`, "POST", {
+          reason: "Annulation interdite",
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      await db.auditLog.count({
+        where: { action: "SALE_RETURNED", entityId: results[0].body.id },
+      }),
+    ).toBe(1);
+    expect(
+      (
+        await request(
+          path,
+          "POST",
+          { ...input, idempotencyKey: randomUUID() },
+          cashier,
+        )
+      ).status,
+    ).toBe(403);
+    expect((await request(path, "GET", undefined, other)).status).toBe(404);
+    const lastUnit = await Promise.all([
+      request(path, "POST", { ...input, idempotencyKey: randomUUID() }),
+      request(path, "POST", { ...input, idempotencyKey: randomUUID() }),
+    ]);
+    expect(lastUnit.map((r) => r.status).sort()).toEqual([201, 409]);
+  });
+  it("quarantaine : contrôle pharmacien, remise unique et dates périmées", async () => {
+    const p = await product({ qty: 2 });
+    const sale = await request("sales", "POST", saleBody(p.id, 2));
+    const allocation = sale.body.items[0].batches[0];
+    const r = await request(`sales/${sale.body.id}/returns`, "POST", {
+      idempotencyKey: randomUUID(),
+      reason: "Retour pour contrôle",
+      lines: [{ allocationId: allocation.id, quantity: 1 }],
+    });
+    const path = `quarantine/${r.body.lines[0].id}/resolve`;
+    const input = { status: "RESTOCKED", reason: "Contrôle physique effectué" };
+    expect((await request(path, "POST", input)).status).toBe(403);
+    expect((await request(path, "POST", input, stock)).status).toBe(403);
+    const results = await Promise.all([
+      request(path, "POST", input, pharmacist),
+      request(path, "POST", input, pharmacist),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([201, 201]);
+    expect(
+      (
+        await db.stockBatch.findUniqueOrThrow({
+          where: { id: allocation.batchId },
+        })
+      ).quantity,
+    ).toBe(1);
+    expect(
+      await db.stockMovement.count({
+        where: { reference: r.body.lines[0].id, kind: "RETURN_RELEASE" },
+      }),
+    ).toBe(1);
+    expect(
+      (
+        await request(
+          path,
+          "POST",
+          { ...input, status: "DISPOSED" },
+          pharmacist,
+        )
+      ).status,
+    ).toBe(409);
+    const second = await request(`sales/${sale.body.id}/returns`, "POST", {
+      idempotencyKey: randomUUID(),
+      reason: "Deuxième retour test",
+      lines: [{ allocationId: allocation.id, quantity: 1 }],
+    });
+    await db.stockBatch.update({
+      where: { id: allocation.batchId },
+      data: { expiresAt: new Date("2020-01-01") },
+    });
+    const secondPath = `quarantine/${second.body.lines[0].id}/resolve`;
+    expect((await request(secondPath, "POST", input, pharmacist)).status).toBe(
+      409,
+    );
+    expect(
+      (
+        await request(
+          secondPath,
+          "POST",
+          { ...input, status: "DISPOSED" },
+          pharmacist,
+        )
+      ).status,
+    ).toBe(201);
+    expect(
+      (await request("quarantine", "GET", undefined, other)).body.items.some(
+        (l: any) => l.id === r.body.lines[0].id,
+      ),
+    ).toBe(false);
+  });
+  it("remboursement espèces : montant dû, sortie unique, clôture et répétition", async () => {
+    const c = await freshCash("100");
+    const p = await product();
+    const sale = await request("sales", "POST", {
+      ...saleBody(p.id),
+      cashSessionId: c.session.id,
+    });
+    await request(`sales/${sale.body.id}/cancel`, "POST", {
+      reason: "Annulation test remboursement",
+    });
+    const path = `sales/${sale.body.id}/refunds`;
+    const input = {
+      idempotencyKey: randomUUID(),
+      amount: "12.35",
+      method: "CASH",
+      cashSessionId: c.session.id,
+      reason: "Règlement espèces confirmé",
+    };
+    expect(
+      (await request(path, "POST", { ...input, amount: "13.00" })).status,
+    ).toBe(409);
+    const results = await Promise.all([
+      request(path, "POST", input),
+      request(path, "POST", input),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([201, 201]);
+    expect(results[0].body.id).toBe(results[1].body.id);
+    expect(
+      (await request(`sales/${sale.body.id}/returns`)).body.refundDue,
+    ).toBe("0.00");
+    const detail = await request(`cash/sessions/${c.session.id}`);
+    expect(detail.body.expectedAmount).toBe("100.00");
+    expect(detail.body.cashOut).toBe("12.35");
+    expect(detail.body.refundDue).toBe("0.00");
+    expect(
+      (await request(path, "POST", { ...input, idempotencyKey: randomUUID() }))
+        .status,
+    ).toBe(409);
+    expect(
+      (
+        await request(`cash/sessions/${c.session.id}/close`, "POST", {
+          countedAmount: "100.00",
+        })
+      ).status,
+    ).toBe(201);
+    expect((await request(path, "POST", input)).body.id).toBe(
+      results[0].body.id,
+    );
+    expect(
+      await db.cashMovement.count({
+        where: { id: results[0].body.cashMovementId },
+      }),
+    ).toBe(1);
+  });
+  it("remboursement : refus caisse vide/fermée, isolation et confirmation carte", async () => {
+    const c = await freshCash("0");
+    const p = await product();
+    const sale = await request("sales", "POST", saleBody(p.id));
+    await request(`sales/${sale.body.id}/cancel`, "POST", {
+      reason: "Erreur test remboursement",
+    });
+    const path = `sales/${sale.body.id}/refunds`;
+    const input = {
+      idempotencyKey: randomUUID(),
+      amount: "12.35",
+      method: "CASH",
+      cashSessionId: c.session.id,
+      reason: "Règlement de démonstration",
+    };
+    expect((await request(path, "POST", input)).status).toBe(409);
+    expect((await request(path, "POST", input, other)).status).toBe(404);
+    expect((await request(path, "POST", input, cashier)).status).toBe(403);
+    await request(`cash/sessions/${c.session.id}/close`, "POST", {
+      countedAmount: "0",
+    });
+    expect((await request(path, "POST", input)).status).toBe(409);
+    const card = {
+      ...input,
+      cashSessionId: undefined,
+      method: "CARD",
+      externalReference: "TPE-TEST-1",
+    };
+    expect((await request(path, "POST", card)).status).toBe(400);
+    expect(
+      (
+        await request(path, "POST", {
+          ...card,
+          amount: "5.00",
+          externalConfirmed: true,
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (await request(`sales/${sale.body.id}/returns`)).body.refundDue,
+    ).toBe("7.35");
+    expect(
+      (
+        await request(path, "POST", {
+          ...card,
+          idempotencyKey: randomUUID(),
+          amount: "7.35",
+          externalConfirmed: true,
+          externalReference: "TPE-TEST-2",
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (await request(`sales/${sale.body.id}/returns`)).body.refundDue,
+    ).toBe("0.00");
+  });
+  it("remboursement concurrent à clôture : sortie incluse ou refusée", async () => {
+    const c = await freshCash("100");
+    const p = await product();
+    const sale = await request("sales", "POST", saleBody(p.id));
+    await request(`sales/${sale.body.id}/cancel`, "POST", {
+      reason: "Erreur test concurrence",
+    });
+    const [refund, closed] = await Promise.all([
+      request(`sales/${sale.body.id}/refunds`, "POST", {
+        idempotencyKey: randomUUID(),
+        amount: "12.35",
+        method: "CASH",
+        cashSessionId: c.session.id,
+        reason: "Règlement concurrent",
+      }),
+      request(`cash/sessions/${c.session.id}/close`, "POST", {
+        countedAmount: "100",
+        reason: "Test de concurrence",
+      }),
+    ]);
+    expect(closed.status).toBe(201);
+    expect([201, 409]).toContain(refund.status);
+    expect(Number(closed.body.expectedAmount)).toBe(
+      refund.status === 201 ? 87.65 : 100,
+    );
+  });
   it("annulation traçable, compensatrice et répétable sans surstock", async () => {
     const p = await product();
     const sale = await request("sales", "POST", saleBody(p.id, 2));

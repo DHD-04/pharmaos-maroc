@@ -31,6 +31,7 @@ import path from "node:path";
 import type { Response } from "express";
 import { ZodError, z } from "zod";
 import { AuthGuard } from "./auth";
+import { ReturnsController } from "./returns.controller";
 import { CashController } from "./cash.controller";
 import {
   db,
@@ -274,7 +275,10 @@ class ApiController {
           lt: new Date(new Date(end + "T00:00:00Z").getTime() + 86400000),
         },
       },
-      include: { items: true },
+      include: {
+        items: true,
+        returns: { include: { lines: { include: { allocation: true } } } },
+      },
       orderBy: { createdAt: "asc" },
     });
     const date = (d: Date) =>
@@ -289,19 +293,33 @@ class ApiController {
       include: { batches: true },
     });
     const chart: Record<string, number> = {};
+    const returned = (s: (typeof selected)[number]) =>
+      s.returns.reduce((n, r) => n + cents(r.amount.toString()), 0);
     const top: Record<string, { name: string; quantity: number }> = {};
     for (const s of selected) {
       const day = date(s.createdAt);
-      chart[day] = (chart[day] || 0) + cents(s.total.toString());
+      chart[day] = (chart[day] || 0) + cents(s.total.toString()) - returned(s);
       for (const i of s.items) {
         top[i.productId] ??= { name: i.name, quantity: 0 };
-        top[i.productId].quantity += i.quantity;
+        top[i.productId].quantity +=
+          i.quantity -
+          s.returns
+            .flatMap((r) => r.lines)
+            .filter((l) => l.allocation.itemId === i.id)
+            .reduce((n, l) => n + l.quantity, 0);
       }
     }
     return {
       total: money(
+        selected.reduce(
+          (sum, s) => sum + cents(s.total.toString()) - returned(s),
+          0,
+        ),
+      ),
+      grossTotal: money(
         selected.reduce((sum, s) => sum + cents(s.total.toString()), 0),
       ),
+      returnedTotal: money(selected.reduce((sum, s) => sum + returned(s), 0)),
       transactions: selected.length,
       lowStock: products.filter(
         (p) =>
@@ -477,12 +495,26 @@ class Errors implements ExceptionFilter {
   }
 }
 @Module({
-  controllers: [AuthController, ApiController, CashController],
+  controllers: [
+    ReturnsController,
+    AuthController,
+    ApiController,
+    CashController,
+  ],
   providers: [AuthGuard],
 })
 class AppModule {}
 async function main() {
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
+  app.use("/api/health", async (_req: any, res: any) => {
+    try {
+      await db.$queryRaw`SELECT 1`;
+      res.json({ status: "ok" });
+    } catch {
+      res.status(503).json({ status: "unavailable" });
+    }
+  });
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -520,7 +552,10 @@ async function main() {
     next();
   });
   await db.$connect();
-  await app.listen(Number(process.env.PORT || 4310), "127.0.0.1");
+  await app.listen(
+    Number(process.env.PORT || 4310),
+    process.env.LISTEN_HOST || "127.0.0.1",
+  );
   setInterval(() => {
     void synchronize().catch((e) => console.error("Sync:", e.message));
   }, 15000).unref();

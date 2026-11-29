@@ -4,9 +4,10 @@ import path from "node:path";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
-const directory = ".runtime/backups";
+import { decryptBackup } from "./backup-crypto.mjs";
+const directory = process.env.BACKUP_DIR || ".runtime/backups";
 const latest = readdirSync(directory)
-  .filter((f) => f.endsWith(".json"))
+  .filter((f) => f.endsWith(".json") || f.endsWith(".json.enc"))
   .sort(
     (a, b) =>
       statSync(path.join(directory, b)).mtimeMs -
@@ -14,12 +15,15 @@ const latest = readdirSync(directory)
   )[0];
 if (!latest) throw new Error("Sauvegarde logique absente");
 const file = path.join(directory, latest);
-const serialized = readFileSync(file, "utf8");
+const data = readFileSync(file);
 if (
-  createHash("sha256").update(serialized).digest("hex") !==
+  createHash("sha256").update(data).digest("hex") !==
   readFileSync(file + ".sha256", "utf8")
 )
   throw new Error("Empreinte de sauvegarde incorrecte");
+const serialized = file.endsWith(".enc")
+  ? decryptBackup(data, process.env.BACKUP_ENCRYPTION_KEY)
+  : data.toString("utf8");
 const backup = JSON.parse(serialized);
 if (backup.format !== "pharmaos-logical-v1") throw new Error("Format inconnu");
 const migrations = readdirSync("packages/database/migrations").filter((n) =>

@@ -1,3 +1,5 @@
+import { t, useLocale, setLanguage } from "./i18n";
+import { SaleAftercare, Quarantine } from "./Returns";
 import OrderReceipt, { receivedQuantity } from "./OrderReceipt";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -65,10 +67,11 @@ const Notice = React.createContext<(s: string) => void>(() => {});
 const useData = (path: string) =>
   useQuery({ queryKey: [path], queryFn: () => api(path) });
 function Empty({
-  text = "Aucun enregistrement pour le moment.",
+  text = t("Aucun enregistrement pour le moment."),
 }: {
   text?: string;
 }) {
+  useLocale();
   return (
     <div className="empty">
       <Package size={30} />
@@ -83,13 +86,14 @@ function Load({
   query: any;
   children: (data: any) => React.ReactNode;
 }) {
-  if (query.isPending) return <div className="empty">Chargement…</div>;
+  useLocale();
+  if (query.isPending) return <div className="empty">{t(" Chargement… ")}</div>;
   if (query.error)
     return (
       <div role="alert" className="error">
         {query.error.message}{" "}
         <Button variant="secondary" onClick={() => query.refetch()}>
-          Réessayer
+          {t(" Réessayer ")}
         </Button>
       </div>
     );
@@ -102,6 +106,7 @@ function Badge({
   children: React.ReactNode;
   tone?: string;
 }) {
+  useLocale();
   return <span className={"badge " + tone}>{children}</span>;
 }
 function Header({
@@ -113,10 +118,11 @@ function Header({
   subtitle: string;
   children?: React.ReactNode;
 }) {
+  useLocale();
   return (
     <div className="page-heading">
       <div>
-        <p className="eyebrow">ESPACE OFFICINE</p>
+        <p className="eyebrow">{t(" ESPACE OFFICINE ")}</p>
         <h1>{title}</h1>
         <p className="muted">{subtitle}</p>
       </div>
@@ -133,6 +139,7 @@ function Modal({
   children: React.ReactNode;
   close: () => void;
 }) {
+  useLocale();
   return (
     <div className="overlay">
       <section
@@ -144,7 +151,7 @@ function Modal({
         <div className="section-heading">
           <h2>{title}</h2>
           <Button variant="secondary" onClick={close}>
-            Fermer
+            {t(" Fermer ")}
           </Button>
         </div>
         {children}
@@ -153,6 +160,7 @@ function Modal({
   );
 }
 function Login() {
+  const loginLang = useLocale();
   const qc = useQueryClient();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -177,29 +185,45 @@ function Login() {
           <span className="brand-mark">✚</span>PharmaOS<span>MAROC</span>
         </div>
         <div>
-          <p className="eyebrow">VOTRE OFFICINE, EN TOUTE CLARTÉ</p>
+          <p className="eyebrow">{t(" VOTRE OFFICINE, EN TOUTE CLARTÉ ")}</p>
           <h1>
-            Plus de sérénité.
-            <br />À chaque délivrance.
+            {t(" Plus de sérénité. ")}
+            <br />
+            {t(" À chaque délivrance. ")}
           </h1>
           <p>
-            Votre caisse, vos stocks et vos équipes réunis dans un espace de
-            travail local.
+            {t(
+              " Votre caisse, vos stocks et vos équipes réunis dans un espace de travail local. ",
+            )}
           </p>
           <div className="login-features">
-            <ShieldCheck /> Traçabilité des lots <Activity /> Continuité sans
-            Internet
+            <ShieldCheck />
+            {t(" Traçabilité des lots ")}
+            <Activity />
+            {t(" Continuité sans Internet ")}
           </div>
         </div>
-        <small>Version de développement · Données fictives uniquement</small>
+        <small>
+          {t(" Version de développement · Données fictives uniquement ")}
+        </small>
       </section>
       <section className="login-form">
         <form onSubmit={submit}>
           <span className="brand-mark">✚</span>
-          <h2>Bienvenue dans votre officine</h2>
-          <p className="muted">Connectez-vous à votre espace PharmaOS.</p>
+          <select
+            aria-label={t("Langue")}
+            value={loginLang}
+            onChange={(e) => setLanguage(e.target.value)}
+          >
+            <option value="fr">Français</option>
+            <option value="ar">العربية</option>
+          </select>
+          <h2>{t(" Bienvenue dans votre officine ")}</h2>
+          <p className="muted">
+            {t(" Connectez-vous à votre espace PharmaOS. ")}
+          </p>
           <label>
-            Identifiant de pharmacie
+            {t(" Identifiant de pharmacie ")}
             <input
               name="pharmacyId"
               defaultValue="00000000-0000-4000-8000-000000000001"
@@ -207,7 +231,7 @@ function Login() {
             />
           </label>
           <label>
-            Adresse e-mail
+            {t(" Adresse e-mail ")}
             <input
               name="email"
               type="email"
@@ -216,7 +240,7 @@ function Login() {
             />
           </label>
           <label>
-            Mot de passe
+            {t(" Mot de passe ")}
             <input
               name="password"
               type="password"
@@ -230,11 +254,12 @@ function Login() {
             </p>
           )}
           <Button disabled={busy}>
-            {busy ? "Connexion…" : "Se connecter"}
+            {busy ? "Connexion…" : t("Se connecter")}
           </Button>
           <p className="muted small">
-            Compte créé par le seed local. Le mot de passe est défini dans votre
-            configuration privée.
+            {t(
+              " Compte créé par le seed local. Le mot de passe est défini dans votre configuration privée. ",
+            )}
           </p>
         </form>
       </section>
@@ -249,6 +274,7 @@ const nav = [
   ["/stock", "Stock & lots", "المخزون", Boxes],
   ["/expiry", "Péremptions", "الصلاحية", AlertTriangle],
   ["/suppliers", "Fournisseurs", "الموردون", Truck],
+  ["/quarantine", "Quarantaine", "الحجر", Boxes],
   ["/orders", "Commandes & réceptions", "الطلبات", ClipboardList],
   ["/sales", "Historique des ventes", "المبيعات", History],
   ["/reports", "Rapports", "التقارير", ChartNoAxesCombined],
@@ -257,14 +283,14 @@ const nav = [
   ["/sync", "Synchronisation", "المزامنة", RefreshCw],
 ] as const;
 function App() {
+  useLocale();
   const me = useData("auth/me");
   const [notice, setNotice] = useState("");
-  const [lang, setLang] = useState(
-    localStorage.getItem("pharmaos.lang") || "fr",
-  );
+  const lang = useLocale();
+  const setLang = setLanguage;
   const location = useLocation();
   useEffect(() => {
-    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    setLanguage(lang);
     document.documentElement.lang = lang;
     localStorage.setItem("pharmaos.lang", lang);
   }, [lang]);
@@ -275,15 +301,15 @@ function App() {
     }
   }, [notice]);
   if (me.isPending)
-    return <div className="empty">Connexion au serveur local…</div>;
+    return <div className="empty">{t(" Connexion au serveur local… ")}</div>;
   if (me.error) {
     if (me.error instanceof ApiError && me.error.status === 401)
       return <Login />;
     return (
       <div className="empty">
-        <h1>Serveur local indisponible</h1>
-        <p>Vérifiez le réseau et le service PharmaOS.</p>
-        <Button onClick={() => me.refetch()}>Réessayer</Button>
+        <h1>{t(" Serveur local indisponible ")}</h1>
+        <p>{t(" Vérifiez le réseau et le service PharmaOS. ")}</p>
+        <Button onClick={() => me.refetch()}>{t(" Réessayer ")}</Button>
       </div>
     );
   }
@@ -298,7 +324,9 @@ function App() {
                 PharmaOS<small>MAROC</small>
               </div>
             </div>
-            <div className="workspace-label">GESTION DE L’OFFICINE</div>
+            <div className="workspace-label">
+              {t(" GESTION DE L’OFFICINE ")}
+            </div>
             <nav>
               {nav
                 .filter(([url]) => {
@@ -308,6 +336,7 @@ function App() {
                     "/users": "users",
                     "/settings": "users",
                     "/orders": "stock",
+                    "/quarantine": "stock",
                     "/sales": "sell",
                     "/pos": "sell",
                     "/cash": "sell",
@@ -333,7 +362,7 @@ function App() {
                 <small>{me.data.role}</small>
               </div>
               <button
-                aria-label="Déconnexion"
+                aria-label={t("Déconnexion")}
                 onClick={async () => {
                   try {
                     await api("auth/logout", "POST");
@@ -354,27 +383,29 @@ function App() {
                 PharmaOS{" "}
                 <span className="muted">
                   /{" "}
-                  {nav.find((n) => n[0] === location.pathname)?.[1] ||
-                    "Catalogue"}
+                  {t(
+                    nav.find((n) => n[0] === location.pathname)?.[1] ||
+                      "Catalogue",
+                  )}
                 </span>
               </span>
               <div className="topbar-right">
-                <Badge tone="blue">ENVIRONNEMENT FICTIF</Badge>
+                <Badge tone="blue">{t(" ENVIRONNEMENT FICTIF ")}</Badge>
                 <select
-                  aria-label="Langue"
+                  aria-label={t("Langue")}
                   value={lang}
                   onChange={(e) => setLang(e.target.value)}
                 >
                   <option value="fr">Français</option>
-                  <option value="ar">العربية — جزئي</option>
+                  <option value="ar">العربية</option>
                 </select>
               </div>
             </div>
             <div className="content">
               {lang === "ar" && (
                 <p className="info">
-                  الترجمة جزئية — بعض النماذج متوفرة بالفرنسية. Traduction
-                  partielle.
+                  واجهة عربية — تبقى أسماء المنتجات والبيانات المدخلة بلغتها
+                  الأصلية.
                 </p>
               )}
               <Routes>
@@ -405,6 +436,10 @@ function App() {
                 <Route path="/stock" element={<Stock />} />
                 <Route path="/expiry" element={<Stock expiry />} />
                 <Route path="/suppliers" element={<Suppliers />} />
+                <Route
+                  path="/quarantine"
+                  element={<Quarantine actor={me.data} />}
+                />
                 <Route path="/orders" element={<Orders />} />
                 <Route path="/sales" element={<Sales />} />
                 <Route path="/users" element={<Team />} />
@@ -419,7 +454,7 @@ function App() {
           <div role="status" className="toast">
             {notice}
             <button
-              aria-label="Fermer notification"
+              aria-label={t("Fermer notification")}
               onClick={() => setNotice("")}
             >
               ×
@@ -431,6 +466,7 @@ function App() {
   );
 }
 function Dashboard({ report = false }: { report?: boolean }) {
+  useLocale();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const query = useData(
@@ -440,28 +476,31 @@ function Dashboard({ report = false }: { report?: boolean }) {
   return (
     <>
       <Header
-        title={report ? "Rapports d’activité" : "Votre officine, en un regard"}
+        title={
+          report ? t("Rapports d’activité") : t("Votre officine, en un regard")
+        }
         subtitle={
           report
-            ? "Analyse des ventes validées, selon la période choisie."
-            : "Les informations essentielles pour commencer votre journée."
+            ? t("Analyse des ventes validées, selon la période choisie.")
+            : t("Les informations essentielles pour commencer votre journée.")
         }
       >
         <Button onClick={() => navigate("/pos")}>
-          <Plus size={17} /> Nouvelle vente
+          <Plus size={17} />
+          {t(" Nouvelle vente ")}
         </Button>
       </Header>
       <div className="period">
-        <span>Période · Aujourd’hui par défaut</span>
+        <span>{t(" Période · Aujourd’hui par défaut ")}</span>
         <input
-          aria-label="Du"
+          aria-label={t("Du")}
           type="date"
           value={from}
           onChange={(e) => setFrom(e.target.value)}
         />
-        <span>au</span>
+        <span>{t(" au ")}</span>
         <input
-          aria-label="Au"
+          aria-label={t("Au")}
           type="date"
           value={to}
           onChange={(e) => setTo(e.target.value)}
@@ -472,36 +511,42 @@ function Dashboard({ report = false }: { report?: boolean }) {
           <>
             <div className="stats">
               <Stat
-                label="Chiffre d’affaires"
+                label={t("Chiffre d’affaires")}
                 value={mad(d.total)}
                 icon={<ChartNoAxesCombined />}
-                hint="Ventes validées · MAD"
+                hint={t("Ventes de la période, nettes des retours enregistrés")}
               />
               <Stat
-                label="Transactions"
+                label={t("Transactions")}
                 value={d.transactions}
                 icon={<ShoppingCart />}
-                hint="Sur la période sélectionnée"
+                hint={t("Sur la période sélectionnée")}
               />
               <Stat
-                label="Stock à surveiller"
+                label={t("Stock à surveiller")}
                 value={d.lowStock.length}
                 icon={<Boxes />}
-                hint="Produits au seuil minimum"
+                hint={t("Produits au seuil minimum")}
               />
               <Stat
-                label="Lots à surveiller"
+                label={t("Lots à surveiller")}
                 value={d.expiring.length}
                 icon={<AlertTriangle />}
-                hint="Échus ou sous 90 jours"
+                hint={t("Échus ou sous 90 jours")}
               />
             </div>
+            <p className="muted">
+              {t("Ventes brutes :")} {mad(d.grossTotal)} ·{" "}
+              {t("Retours déduits :")} {mad(d.returnedTotal)}
+            </p>
             <div className="dashboard-grid">
               <section className="card">
                 <div className="section-heading">
                   <div>
-                    <h2>Évolution des ventes</h2>
-                    <p className="muted">Montants enregistrés sur la période</p>
+                    <h2>{t(" Évolution des ventes ")}</h2>
+                    <p className="muted">
+                      {t(" Montants enregistrés sur la période ")}
+                    </p>
                   </div>
                   <Badge tone="blue">MAD</Badge>
                 </div>
@@ -514,7 +559,7 @@ function Dashboard({ report = false }: { report?: boolean }) {
                       <Tooltip formatter={(v: any) => mad(v)} />
                       <Bar
                         dataKey="total"
-                        name="Ventes"
+                        name={t("Ventes")}
                         fill="#138c79"
                         radius={[6, 6, 0, 0]}
                         maxBarSize={55}
@@ -522,12 +567,16 @@ function Dashboard({ report = false }: { report?: boolean }) {
                     </BarChart>
                   </ResponsiveContainer>
                 ) : (
-                  <Empty text="Les ventes apparaîtront ici après le premier encaissement." />
+                  <Empty
+                    text={t(
+                      "Les ventes apparaîtront ici après le premier encaissement.",
+                    )}
+                  />
                 )}
               </section>
               <section className="card">
                 <div className="section-heading">
-                  <h2>Produits les plus vendus</h2>
+                  <h2>{t(" Produits les plus vendus ")}</h2>
                   <Pill size={20} />
                 </div>
                 {d.top.length ? (
@@ -535,7 +584,10 @@ function Dashboard({ report = false }: { report?: boolean }) {
                     <div className="rank" key={p.name}>
                       <span>{String(i + 1).padStart(2, "0")}</span>
                       <b>{p.name}</b>
-                      <Badge tone="blue">{p.quantity} unités</Badge>
+                      <Badge tone="blue">
+                        {p.quantity}
+                        {t(" unités ")}
+                      </Badge>
                     </div>
                   ))
                 ) : (
@@ -544,21 +596,21 @@ function Dashboard({ report = false }: { report?: boolean }) {
               </section>
               <section className="card">
                 <div className="section-heading">
-                  <h2>Dernières ventes</h2>
+                  <h2>{t(" Dernières ventes ")}</h2>
                   <Button
                     variant="secondary"
                     onClick={() => navigate("/sales")}
                   >
-                    Voir l’historique
+                    {t(" Voir l’historique ")}
                   </Button>
                 </div>
                 <table>
                   <thead>
                     <tr>
-                      <th>Référence</th>
-                      <th>Date</th>
-                      <th>Total</th>
-                      <th>Statut</th>
+                      <th>{t(" Référence ")}</th>
+                      <th>{t(" Date ")}</th>
+                      <th>{t(" Total ")}</th>
+                      <th>{t(" Statut ")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -568,7 +620,7 @@ function Dashboard({ report = false }: { report?: boolean }) {
                         <td>{date(s.createdAt)}</td>
                         <td className="strong">{mad(s.total)}</td>
                         <td>
-                          <Badge>Validée</Badge>
+                          <Badge>{t(" Validée ")}</Badge>
                         </td>
                       </tr>
                     ))}
@@ -578,12 +630,12 @@ function Dashboard({ report = false }: { report?: boolean }) {
               </section>
               <section className="card">
                 <div className="section-heading">
-                  <h2>Vigilance stock</h2>
+                  <h2>{t(" Vigilance stock ")}</h2>
                   <Button
                     variant="secondary"
                     onClick={() => navigate("/stock")}
                   >
-                    Consulter
+                    {t(" Consulter ")}
                   </Button>
                 </div>
                 {d.lowStock.slice(0, 5).map((p: any) => (
@@ -592,11 +644,14 @@ function Dashboard({ report = false }: { report?: boolean }) {
                       <Package size={18} />
                     </span>
                     <b>{p.name}</b>
-                    <Badge tone="amber">{available(p)} restants</Badge>
+                    <Badge tone="amber">
+                      {available(p)}
+                      {t(" restants ")}
+                    </Badge>
                   </div>
                 ))}
                 {!d.lowStock.length && (
-                  <Empty text="Aucun produit sous le seuil minimum." />
+                  <Empty text={t("Aucun produit sous le seuil minimum.")} />
                 )}
               </section>
             </div>
@@ -607,6 +662,7 @@ function Dashboard({ report = false }: { report?: boolean }) {
   );
 }
 function Stat({ label, value, icon, hint }: any) {
+  useLocale();
   return (
     <section className="stat">
       <div className="stat-label">
@@ -619,6 +675,7 @@ function Stat({ label, value, icon, hint }: any) {
   );
 }
 function Products() {
+  useLocale();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [edit, setEdit] = useState<any>(null);
@@ -630,11 +687,14 @@ function Products() {
   return (
     <>
       <Header
-        title="Catalogue produits"
-        subtitle="Prix, codes-barres et règles de délivrance de votre officine."
+        title={t("Catalogue produits")}
+        subtitle={t(
+          "Prix, codes-barres et règles de délivrance de votre officine.",
+        )}
       >
         <Button onClick={() => nav("/products/new")}>
-          <Plus size={17} /> Ajouter un produit
+          <Plus size={17} />
+          {t(" Ajouter un produit ")}
         </Button>
       </Header>
       <section className="card">
@@ -642,8 +702,8 @@ function Products() {
           <div className="search">
             <Search size={18} />
             <input
-              aria-label="Rechercher un produit"
-              placeholder="Rechercher un nom ou un code-barres…"
+              aria-label={t("Rechercher un produit")}
+              placeholder={t("Rechercher un nom ou un code-barres…")}
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -652,16 +712,16 @@ function Products() {
             />
           </div>
           <select
-            aria-label="Filtre produits"
+            aria-label={t("Filtre produits")}
             value={filter}
             onChange={(e) => {
               setFilter(e.target.value);
               setPage(1);
             }}
           >
-            <option value="">Tous les produits</option>
-            <option value="&active=true">Actifs</option>
-            <option value="&prescription=true">Sur ordonnance</option>
+            <option value="">{t(" Tous les produits ")}</option>
+            <option value="&active=true">{t(" Actifs ")}</option>
+            <option value="&prescription=true">{t(" Sur ordonnance ")}</option>
           </select>
         </div>
         <Load query={data}>
@@ -670,11 +730,11 @@ function Products() {
               <table>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Code-barres</th>
-                    <th>Prix de vente</th>
-                    <th>Disponible</th>
-                    <th>Délivrance</th>
+                    <th>{t(" Produit ")}</th>
+                    <th>{t(" Code-barres ")}</th>
+                    <th>{t(" Prix de vente ")}</th>
+                    <th>{t(" Disponible ")}</th>
+                    <th>{t(" Délivrance ")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -683,7 +743,7 @@ function Products() {
                     <tr key={p.id}>
                       <td>
                         <b>{p.name}</b>
-                        <small>{p.active ? "Actif" : "Inactif"}</small>
+                        <small>{p.active ? t("Actif") : t("Inactif")}</small>
                       </td>
                       <td className="mono">{p.barcodes[0]?.code}</td>
                       <td>{mad(p.price)}</td>
@@ -691,19 +751,20 @@ function Products() {
                         <Badge
                           tone={available(p) <= p.minStock ? "amber" : "green"}
                         >
-                          {available(p)} unités
+                          {available(p)}
+                          {t(" unités ")}
                         </Badge>
                       </td>
                       <td>
                         {p.prescription ? (
-                          <Badge tone="amber">Ordonnance</Badge>
+                          <Badge tone="amber">{t(" Ordonnance ")}</Badge>
                         ) : (
-                          "Standard"
+                          t("Standard")
                         )}
                       </td>
                       <td>
                         <Button variant="secondary" onClick={() => setEdit(p)}>
-                          Modifier
+                          {t(" Modifier ")}
                         </Button>
                       </td>
                     </tr>
@@ -712,13 +773,16 @@ function Products() {
               </table>
               {!d.items.length && <Empty />}
               <div className="pagination">
-                <span>{d.total} produits</span>
+                <span>
+                  {d.total}
+                  {t(" produits ")}
+                </span>
                 <Button
                   variant="secondary"
                   disabled={page === 1}
                   onClick={() => setPage(page - 1)}
                 >
-                  Précédent
+                  {t(" Précédent ")}
                 </Button>
                 <span>{page}</span>
                 <Button
@@ -726,7 +790,7 @@ function Products() {
                   disabled={page * 20 >= d.total}
                   onClick={() => setPage(page + 1)}
                 >
-                  Suivant
+                  {t(" Suivant ")}
                 </Button>
               </div>
             </>
@@ -734,7 +798,7 @@ function Products() {
         </Load>
       </section>
       {edit && (
-        <Modal title="Modifier le produit" close={() => setEdit(null)}>
+        <Modal title={t("Modifier le produit")} close={() => setEdit(null)}>
           <ProductForm product={edit} onDone={() => setEdit(null)} />
         </Modal>
       )}
@@ -748,6 +812,7 @@ function ProductForm({
   product?: any;
   onDone?: () => void;
 }) {
+  useLocale();
   const nav = useNavigate();
   const notify = React.useContext(Notice);
   const suppliers = useData("suppliers");
@@ -784,8 +849,10 @@ function ProductForm({
     <>
       {!product && (
         <Header
-          title="Nouveau produit"
-          subtitle="Catalogue fictif · Les prix saisis ne constituent pas un tarif officiel."
+          title={t("Nouveau produit")}
+          subtitle={t(
+            "Catalogue fictif · Les prix saisis ne constituent pas un tarif officiel.",
+          )}
         />
       )}
       <form
@@ -799,7 +866,7 @@ function ProductForm({
               data,
             );
             await client.invalidateQueries();
-            notify("Produit enregistré");
+            notify(t("Produit enregistré"));
             if (onDone) onDone();
             else nav("/products");
           } catch (e: any) {
@@ -809,12 +876,12 @@ function ProductForm({
       >
         <div className="form-grid">
           {[
-            ["name", "Nom du produit"],
-            ["barcode", "Code-barres"],
-            ["price", "Prix de vente / PPV (MAD)"],
-            ["purchasePrice", "Prix d’achat (MAD)"],
-            ["description", "Description"],
-            ["minStock", "Stock minimum"],
+            ["name", t("Nom du produit")],
+            ["barcode", t("Code-barres")],
+            ["price", t("Prix de vente / PPV (MAD)")],
+            ["purchasePrice", t("Prix d’achat (MAD)")],
+            ["description", t("Description")],
+            ["minStock", t("Stock minimum")],
           ].map(([key, label]) => (
             <label key={key}>
               {label}
@@ -831,11 +898,11 @@ function ProductForm({
             </label>
           ))}
           <label>
-            Fournisseur
+            {t(" Fournisseur ")}
             <select
               {...register("supplierId", { setValueAs: (v) => v || null })}
             >
-              <option value="">Sans fournisseur</option>
+              <option value="">{t(" Sans fournisseur ")}</option>
               {suppliers.data?.map((s: any) => (
                 <option value={s.id} key={s.id}>
                   {s.name}
@@ -844,11 +911,11 @@ function ProductForm({
             </select>
           </label>
           <label>
-            Catégorie
+            {t(" Catégorie ")}
             <select
               {...register("categoryId", { setValueAs: (v) => v || null })}
             >
-              <option value="">Sans catégorie</option>
+              <option value="">{t(" Sans catégorie ")}</option>
               {categories.data?.map((s: any) => (
                 <option value={s.id} key={s.id}>
                   {s.name}
@@ -858,21 +925,22 @@ function ProductForm({
           </label>
         </div>
         <label className="check">
-          <input type="checkbox" {...register("prescription")} /> Ordonnance et
-          validation pharmaceutique obligatoires
+          <input type="checkbox" {...register("prescription")} />
+          {t(" Ordonnance et validation pharmaceutique obligatoires ")}
         </label>
         <label className="check">
-          <input type="checkbox" {...register("active")} /> Produit actif
+          <input type="checkbox" {...register("active")} />
+          {t(" Produit actif ")}
         </label>
         {error && (
           <p role="alert" className="error">
             {error}
           </p>
         )}
-        <Button disabled={isSubmitting}>Enregistrer le produit</Button>
+        <Button disabled={isSubmitting}>{t(" Enregistrer le produit ")}</Button>
         {product && (
           <details>
-            <summary>Historique des prix</summary>
+            <summary>{t(" Historique des prix ")}</summary>
             {product.prices.map((p: any) => (
               <p key={p.id}>
                 {date(p.createdAt)} · {mad(p.price)}
@@ -885,6 +953,7 @@ function ProductForm({
   );
 }
 function POS() {
+  useLocale();
   const actor = React.useContext(Session);
   const navigate = useNavigate();
   const [registerId, setRegisterId] = useState(
@@ -927,18 +996,20 @@ function POS() {
   function add(p: any) {
     if (locked) return;
     if (!p.active || available(p) < 1) {
-      notify("Produit indisponible ou lots périmés");
+      notify(t("Produit indisponible ou lots périmés"));
       return;
     }
     if (p.prescription && actor.role !== "PHARMACIST") {
       notify(
-        "Ce produit doit être délivré dans la session d’un pharmacien habilité.",
+        t(
+          "Ce produit doit être délivré dans la session d’un pharmacien habilité.",
+        ),
       );
       return;
     }
     const exists = cart.find((i) => i.id === p.id);
     if (exists && exists.quantity >= available(p)) {
-      notify("Stock valide insuffisant");
+      notify(t("Stock valide insuffisant"));
       return;
     }
     setCart((c) =>
@@ -966,13 +1037,15 @@ function POS() {
     if (!payload) {
       if (!cart.length) return;
       if (!activeSession) {
-        notify("Ouvrez une session de caisse avant de confirmer le paiement");
+        notify(
+          t("Ouvrez une session de caisse avant de confirmer le paiement"),
+        );
         return;
       }
       try {
         cents(received || money(total));
       } catch {
-        notify("Montant invalide");
+        notify(t("Montant invalide"));
         return;
       }
       payload = {
@@ -1003,7 +1076,7 @@ function POS() {
         "pending-sale:" + actor.pharmacyId + ":" + actor.id,
       );
       await client.invalidateQueries();
-      notify("Vente enregistrée et stock mis à jour");
+      notify(t("Vente enregistrée et stock mis à jour"));
     } catch (e: any) {
       notify(e.message);
       if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
@@ -1019,16 +1092,18 @@ function POS() {
   return (
     <>
       <Header
-        title="Caisse"
-        subtitle="Scannez, vérifiez, encaissez. Les lots sont affectés automatiquement en FEFO."
+        title={t("Caisse")}
+        subtitle={t(
+          "Scannez, vérifiez, encaissez. Les lots sont affectés automatiquement en FEFO.",
+        )}
       >
-        <Badge tone="blue">MAD · Serveur local</Badge>
+        <Badge tone="blue">{t(" MAD · Serveur local ")}</Badge>
       </Header>
       <section className="card cash-toolbar">
         <label>
-          Caisse utilisée
+          {t(" Caisse utilisée ")}
           <select
-            aria-label="Caisse utilisée"
+            aria-label={t("Caisse utilisée")}
             value={selectedRegister?.id || ""}
             disabled={locked || cart.length > 0}
             onChange={(e) => {
@@ -1040,27 +1115,27 @@ function POS() {
             }}
           >
             <option value="" disabled>
-              Choisir une caisse
+              {t(" Choisir une caisse ")}
             </option>
             {registers.data?.map((r: any) => (
               <option key={r.id} value={r.id}>
                 {r.name}
-                {r.sessions.length ? " · ouverte" : " · fermée"}
+                {r.sessions.length ? t(" · ouverte") : t(" · fermée")}
               </option>
             ))}
           </select>
         </label>
         <span className={"badge " + (activeSession ? "green" : "amber")}>
           {activeSession
-            ? "Session ouverte · " + activeSession.id.slice(0, 8)
-            : "Ouverture de caisse requise"}
+            ? t("Session ouverte · ") + activeSession.id.slice(0, 8)
+            : t("Ouverture de caisse requise")}
         </span>
         <Button
           variant="secondary"
           disabled={locked}
           onClick={() => navigate("/cash")}
         >
-          Gérer les sessions
+          {t(" Gérer les sessions ")}
         </Button>
       </section>
       {registers.error && (
@@ -1075,19 +1150,19 @@ function POS() {
             <input
               autoFocus
               ref={scanner}
-              aria-label="Code-barres"
-              placeholder="Scanner ou saisir le code-barres, puis Entrée"
+              aria-label={t("Code-barres")}
+              placeholder={t("Scanner ou saisir le code-barres, puis Entrée")}
               value={scan}
               disabled={locked}
               onChange={(e) => setScan(e.target.value)}
             />
-            <Button disabled={locked || !scan}>Ajouter</Button>
+            <Button disabled={locked || !scan}>{t(" Ajouter ")}</Button>
           </form>
           <div className="search catalog-search">
             <Search size={18} />
             <input
-              aria-label="Recherche caisse"
-              placeholder="Ou rechercher un produit…"
+              aria-label={t("Recherche caisse")}
+              placeholder={t("Ou rechercher un produit…")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -1109,14 +1184,15 @@ function POS() {
                       <Badge
                         tone={available(p) > p.minStock ? "green" : "amber"}
                       >
-                        {available(p)} en stock
+                        {available(p)}
+                        {t(" en stock ")}
                       </Badge>
                     </div>
                     <h3>{p.name}</h3>
                     <p>
                       {p.prescription
-                        ? "Ordonnance obligatoire"
-                        : "Délivrance standard"}
+                        ? t("Ordonnance obligatoire")
+                        : t("Délivrance standard")}
                     </p>
                     <div>
                       <strong>{mad(p.price)}</strong>
@@ -1124,37 +1200,44 @@ function POS() {
                     </div>
                   </button>
                 ))}
-                {!d.items.length && <Empty text="Aucun produit trouvé." />}
+                {!d.items.length && <Empty text={t("Aucun produit trouvé.")} />}
               </div>
             )}
           </Load>
         </section>
         <section className="card cart">
           <div className="section-heading">
-            <h2>Vente en cours</h2>
+            <h2>{t(" Vente en cours ")}</h2>
             <Badge tone="blue">
-              {cart.reduce((s, p) => s + p.quantity, 0)} articles
+              {cart.reduce((s, p) => s + p.quantity, 0)}
+              {t(" articles ")}
             </Badge>
           </div>
           {pending && (
             <p role="alert" className="info">
-              Paiement en attente de confirmation. Le panier est verrouillé.
-              Réessayez avec la même clé pour éviter tout doublon.
+              {t(
+                " Paiement en attente de confirmation. Le panier est verrouillé. Réessayez avec la même clé pour éviter tout doublon. ",
+              )}
             </p>
           )}
           <div className="cart-lines">
             {!cart.length && !pending && (
-              <Empty text="Scannez votre premier produit pour commencer." />
+              <Empty
+                text={t("Scannez votre premier produit pour commencer.")}
+              />
             )}
             {cart.map((p) => (
               <div className="cart-line" key={p.id}>
                 <div>
                   <b>{p.name}</b>
-                  <small>{mad(p.price)} / unité</small>
+                  <small>
+                    {mad(p.price)}
+                    {t(" / unité ")}
+                  </small>
                 </div>
                 <div className="quantity">
                   <input
-                    aria-label={"Quantité " + p.name}
+                    aria-label={t("Quantité ") + p.name}
                     type="number"
                     min={1}
                     max={available(p)}
@@ -1181,7 +1264,7 @@ function POS() {
                   />
                   <strong>{mad(money(cents(p.price) * p.quantity))}</strong>
                   <button
-                    aria-label={"Retirer " + p.name}
+                    aria-label={t("Retirer ") + p.name}
                     disabled={locked}
                     onClick={() => setCart(cart.filter((i) => i.id !== p.id))}
                   >
@@ -1193,7 +1276,7 @@ function POS() {
           </div>
           <div className="cart-payment">
             <div className="total">
-              <span>Total à payer</span>
+              <span>{t(" Total à payer ")}</span>
               <strong>{mad(money(total))}</strong>
             </div>
             <div className="payment-methods">
@@ -1202,21 +1285,21 @@ function POS() {
                 disabled={locked}
                 onClick={() => setMethod("CASH")}
               >
-                Espèces
+                {t(" Espèces ")}
               </button>
               <button
                 className={method === "CARD" ? "selected" : ""}
                 disabled={locked}
                 onClick={() => setMethod("CARD")}
               >
-                Carte · TPE externe
+                {t(" Carte · TPE externe ")}
               </button>
             </div>
             <label>
-              Montant reçu (MAD)
+              {t(" Montant reçu (MAD) ")}
               <input
                 inputMode="decimal"
-                aria-label="Montant reçu"
+                aria-label={t("Montant reçu")}
                 disabled={locked}
                 placeholder={money(total)}
                 value={received}
@@ -1231,22 +1314,22 @@ function POS() {
                   disabled={locked}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />{" "}
-                Paiement confirmé sur le terminal externe
+                {t(" Paiement confirmé sur le terminal externe ")}
               </label>
             )}
             {cart.some((p) => p.prescription) && (
               <label>
-                Référence du contrôle d’ordonnance
+                {t(" Référence du contrôle d’ordonnance ")}
                 <input
                   value={reference}
                   disabled={locked}
                   onChange={(e) => setReference(e.target.value)}
-                  placeholder="Référence interne, sans identité patient"
+                  placeholder={t("Référence interne, sans identité patient")}
                 />
               </label>
             )}
             <p className="change">
-              Monnaie à rendre{" "}
+              {t(" Monnaie à rendre ")}{" "}
               <b>
                 {mad(
                   Math.max(0, Number(received || money(total)) - total / 100),
@@ -1266,15 +1349,15 @@ function POS() {
               {busy
                 ? "Enregistrement…"
                 : pending
-                  ? "Vérifier / réessayer la vente"
-                  : "Confirmer le paiement"}
+                  ? t("Vérifier / réessayer la vente")
+                  : t("Confirmer le paiement")}
             </Button>
             <Button
               variant="secondary"
               disabled={locked || !cart.length}
               onClick={() => setCart([])}
             >
-              Annuler le panier
+              {t(" Annuler le panier ")}
             </Button>
           </div>
         </section>
@@ -1284,9 +1367,10 @@ function POS() {
   );
 }
 function Receipt({ sale, close }: any) {
+  useLocale();
   const settings = useData("settings");
   return (
-    <Modal title="Reçu de vente" close={close}>
+    <Modal title={t("Reçu de vente")} close={close}>
       <div className="receipt">
         <h2>{settings.data?.name || "PharmaOS"}</h2>
         <p>
@@ -1294,12 +1378,13 @@ function Receipt({ sale, close }: any) {
           <br />
           {settings.data?.phone}
         </p>
-        <p>DÉMONSTRATION — DONNÉES FICTIVES</p>
+        <p>{t(" DÉMONSTRATION — DONNÉES FICTIVES ")}</p>
         <p>
-          Référence : {sale.id}
+          {t(" Référence : ")}
+          {sale.id}
           <br />
-          Session de caisse :{" "}
-          {sale.cashSessionId || "Vente antérieure au suivi des sessions"}
+          {t(" Session de caisse : ")}{" "}
+          {sale.cashSessionId || t("Vente antérieure au suivi des sessions")}
           <br />
           {date(sale.createdAt)} · {sale.status}
         </p>
@@ -1311,7 +1396,7 @@ function Receipt({ sale, close }: any) {
               <span>{mad(Number(i.unitPrice) * i.quantity)}</span>
             </p>
             <small>
-              Lots :{" "}
+              {t(" Lots : ")}{" "}
               {i.batches
                 .map((b: any) => b.batch.number + " × " + b.quantity)
                 .join(", ")}
@@ -1319,28 +1404,36 @@ function Receipt({ sale, close }: any) {
           </div>
         ))}
         <hr />
-        <h2>Total : {mad(sale.total)}</h2>
+        <h2>
+          {t(" Total : ")}
+          {mad(sale.total)}
+        </h2>
         {sale.payments.map((p: any) => (
           <p key={p.id}>
             {p.method === "CARD"
-              ? "Carte confirmée sur terminal externe"
+              ? t("Carte confirmée sur terminal externe")
               : p.method === "CASH"
-                ? "Espèces"
+                ? t("Espèces")
                 : p.method}{" "}
             · {mad(p.amount)}
             <br />
-            Reçu : {mad(p.received)} · Monnaie : {mad(p.change)}
+            {t(" Reçu : ")}
+            {mad(p.received)}
+            {t(" · Monnaie : ")}
+            {mad(p.change)}
           </p>
         ))}
-        <p>Merci de votre visite.</p>
+        <p>{t(" Merci de votre visite. ")}</p>
       </div>
       <Button onClick={() => window.print()}>
-        <Printer size={17} /> Imprimer le ticket
+        <Printer size={17} />
+        {t(" Imprimer le ticket ")}
       </Button>
     </Modal>
   );
 }
 function Stock({ expiry = false }: { expiry?: boolean }) {
+  useLocale();
   const q = useData("stock");
   const movements = useData("stock/movements");
   const [search, setSearch] = useState("");
@@ -1350,15 +1443,17 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
   return (
     <>
       <Header
-        title={expiry ? "Lots & péremptions" : "Gestion du stock"}
-        subtitle="Chaque unité est rattachée à un lot. Toute correction est historisée."
+        title={expiry ? t("Lots & péremptions") : t("Gestion du stock")}
+        subtitle={t(
+          "Chaque unité est rattachée à un lot. Toute correction est historisée.",
+        )}
       />
       <section className="card">
         <div className="search">
           <Search size={18} />
           <input
-            aria-label="Rechercher un lot"
-            placeholder="Produit ou numéro de lot…"
+            aria-label={t("Rechercher un lot")}
+            placeholder={t("Produit ou numéro de lot…")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -1378,12 +1473,12 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
                 <table>
                   <thead>
                     <tr>
-                      <th>Produit</th>
-                      <th>Lot</th>
-                      <th>Péremption</th>
-                      <th>Reçu</th>
-                      <th>Disponible</th>
-                      <th>État</th>
+                      <th>{t(" Produit ")}</th>
+                      <th>{t(" Lot ")}</th>
+                      <th>{t(" Péremption ")}</th>
+                      <th>{t(" Reçu ")}</th>
+                      <th>{t(" Disponible ")}</th>
+                      <th>{t(" État ")}</th>
                       <th />
                     </tr>
                   </thead>
@@ -1409,11 +1504,11 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
                             }
                           >
                             {new Date(b.expiresAt) < new Date()
-                              ? "Périmé — bloqué"
+                              ? t("Périmé — bloqué")
                               : new Date(b.expiresAt) <
                                   new Date(Date.now() + 90 * 86400000)
-                                ? "À surveiller"
-                                : "Valide"}
+                                ? t("À surveiller")
+                                : t("Valide")}
                           </Badge>
                         </td>
                         <td>
@@ -1421,7 +1516,7 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
                             variant="secondary"
                             onClick={() => setAdjusting(b)}
                           >
-                            Inventaire
+                            {t(" Inventaire ")}
                           </Button>
                         </td>
                       </tr>
@@ -1435,17 +1530,17 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
         </Load>
       </section>
       <section className="card spaced">
-        <h2>Derniers mouvements</h2>
+        <h2>{t(" Derniers mouvements ")}</h2>
         <Load query={movements}>
           {(rows) => (
             <table>
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Produit / lot</th>
-                  <th>Type</th>
-                  <th>Quantité</th>
-                  <th>Référence / motif</th>
+                  <th>{t(" Date ")}</th>
+                  <th>{t(" Produit / lot ")}</th>
+                  <th>{t(" Type ")}</th>
+                  <th>{t(" Quantité ")}</th>
+                  <th>{t(" Référence / motif ")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1470,7 +1565,7 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
         </Load>
       </section>
       {adjusting && (
-        <Modal title="Inventaire du lot" close={() => setAdjusting(null)}>
+        <Modal title={t("Inventaire du lot")} close={() => setAdjusting(null)}>
           <form
             className="form"
             onSubmit={async (e) => {
@@ -1485,7 +1580,7 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
                 });
                 await client.invalidateQueries();
                 setAdjusting(null);
-                notify("Correction de stock tracée");
+                notify(t("Correction de stock tracée"));
               } catch (e: any) {
                 notify(e.message);
               } finally {
@@ -1497,7 +1592,7 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
               {adjusting.product.name} · {adjusting.number}
             </p>
             <label>
-              Quantité réellement comptée
+              {t(" Quantité réellement comptée ")}
               <input
                 name="quantity"
                 type="number"
@@ -1507,10 +1602,10 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
               />
             </label>
             <label>
-              Motif de correction
+              {t(" Motif de correction ")}
               <input name="reason" minLength={5} required />
             </label>
-            <Button disabled={busy}>Enregistrer l’inventaire</Button>
+            <Button disabled={busy}>{t(" Enregistrer l’inventaire ")}</Button>
           </form>
         </Modal>
       )}
@@ -1518,6 +1613,7 @@ function Stock({ expiry = false }: { expiry?: boolean }) {
   );
 }
 function Suppliers() {
+  useLocale();
   const q = useData("suppliers");
   const [edit, setEdit] = useState<any>(null);
   const notify = React.useContext(Notice);
@@ -1525,11 +1621,12 @@ function Suppliers() {
   return (
     <>
       <Header
-        title="Fournisseurs"
-        subtitle="Vos partenaires et leurs coordonnées professionnelles."
+        title={t("Fournisseurs")}
+        subtitle={t("Vos partenaires et leurs coordonnées professionnelles.")}
       >
         <Button onClick={() => setEdit({})}>
-          <Plus size={17} /> Nouveau fournisseur
+          <Plus size={17} />
+          {t(" Nouveau fournisseur ")}
         </Button>
       </Header>
       <section className="card">
@@ -1539,10 +1636,10 @@ function Suppliers() {
               <table>
                 <thead>
                   <tr>
-                    <th>Fournisseur</th>
-                    <th>E-mail</th>
-                    <th>Téléphone</th>
-                    <th>Adresse</th>
+                    <th>{t(" Fournisseur ")}</th>
+                    <th>{t(" E-mail ")}</th>
+                    <th>{t(" Téléphone ")}</th>
+                    <th>{t(" Adresse ")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -1551,14 +1648,14 @@ function Suppliers() {
                     <tr key={s.id}>
                       <td>
                         <b>{s.name}</b>
-                        <small>{s.active ? "Actif" : "Inactif"}</small>
+                        <small>{s.active ? t("Actif") : t("Inactif")}</small>
                       </td>
                       <td>{s.email}</td>
                       <td>{s.phone}</td>
                       <td>{s.address}</td>
                       <td>
                         <Button variant="secondary" onClick={() => setEdit(s)}>
-                          Modifier
+                          {t(" Modifier ")}
                         </Button>
                       </td>
                     </tr>
@@ -1572,7 +1669,9 @@ function Suppliers() {
       </section>
       {edit && (
         <Modal
-          title={edit.id ? "Modifier le fournisseur" : "Nouveau fournisseur"}
+          title={
+            edit.id ? t("Modifier le fournisseur") : t("Nouveau fournisseur")
+          }
           close={() => setEdit(null)}
         >
           <form
@@ -1595,7 +1694,7 @@ function Suppliers() {
                 );
                 await client.invalidateQueries();
                 setEdit(null);
-                notify("Fournisseur enregistré");
+                notify(t("Fournisseur enregistré"));
               } catch (e: any) {
                 notify(e.message);
               } finally {
@@ -1604,10 +1703,10 @@ function Suppliers() {
             }}
           >
             {[
-              ["name", "Nom"],
-              ["email", "E-mail"],
-              ["phone", "Téléphone"],
-              ["address", "Adresse"],
+              ["name", t("Nom")],
+              ["email", t("E-mail")],
+              ["phone", t("Téléphone")],
+              ["address", t("Adresse")],
             ].map(([key, label]) => (
               <label key={key}>
                 {label}
@@ -1624,9 +1723,9 @@ function Suppliers() {
                 type="checkbox"
                 defaultChecked={edit.active !== false}
               />{" "}
-              Actif
+              {t(" Actif ")}
             </label>
-            <Button disabled={busy}>Enregistrer</Button>
+            <Button disabled={busy}>{t(" Enregistrer ")}</Button>
           </form>
         </Modal>
       )}
@@ -1634,6 +1733,7 @@ function Suppliers() {
   );
 }
 function Orders() {
+  useLocale();
   const orders = useData("orders");
   const suppliers = useData("suppliers");
   const [search, setSearch] = useState("");
@@ -1648,8 +1748,8 @@ function Orders() {
   return (
     <>
       <Header
-        title="Commandes & réceptions"
-        subtitle="De la commande fournisseur à l’entrée des lots en stock."
+        title={t("Commandes & réceptions")}
+        subtitle={t("De la commande fournisseur à l’entrée des lots en stock.")}
       >
         <Button
           onClick={() => {
@@ -1657,7 +1757,8 @@ function Orders() {
             setLines([]);
           }}
         >
-          <Plus size={17} /> Créer une commande
+          <Plus size={17} />
+          {t(" Créer une commande ")}
         </Button>
       </Header>
       <section className="card">
@@ -1667,11 +1768,11 @@ function Orders() {
               <table>
                 <thead>
                   <tr>
-                    <th>Référence</th>
-                    <th>Fournisseur</th>
-                    <th>Date</th>
-                    <th>Articles</th>
-                    <th>Statut</th>
+                    <th>{t(" Référence ")}</th>
+                    <th>{t(" Fournisseur ")}</th>
+                    <th>{t(" Date ")}</th>
+                    <th>{t(" Articles ")}</th>
+                    <th>{t(" Statut ")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -1690,7 +1791,7 @@ function Orders() {
                               receivedQuantity(o, i.productId) +
                               "/" +
                               i.quantity +
-                              " reçus",
+                              t(" reçus"),
                           )
                           .join(", ")}
                       </td>
@@ -1699,10 +1800,10 @@ function Orders() {
                           tone={o.status === "RECEIVED" ? "green" : "blue"}
                         >
                           {o.status === "RECEIVED"
-                            ? "Réceptionnée"
+                            ? t("Réceptionnée")
                             : o.status === "PARTIALLY_RECEIVED"
-                              ? "Partiellement réceptionnée"
-                              : "Commandée"}
+                              ? t("Partiellement réceptionnée")
+                              : t("Commandée")}
                         </Badge>
                       </td>
                       <td>
@@ -1712,8 +1813,8 @@ function Orders() {
                             onClick={() => setReceiving(o)}
                           >
                             {o.status === "RECEIVED"
-                              ? "Consulter"
-                              : "Réceptionner"}
+                              ? t("Consulter")
+                              : t("Réceptionner")}
                           </Button>
                         }
                       </td>
@@ -1727,7 +1828,7 @@ function Orders() {
         </Load>
       </section>
       {creating && (
-        <Modal title="Nouvelle commande" close={() => setCreating(false)}>
+        <Modal title={t("Nouvelle commande")} close={() => setCreating(false)}>
           <form
             className="form"
             onSubmit={async (e) => {
@@ -1744,7 +1845,7 @@ function Orders() {
                 });
                 await client.invalidateQueries();
                 setCreating(false);
-                notify("Commande enregistrée");
+                notify(t("Commande enregistrée"));
               } catch (e: any) {
                 notify(e.message);
               } finally {
@@ -1753,9 +1854,9 @@ function Orders() {
             }}
           >
             <label>
-              Fournisseur
+              {t(" Fournisseur ")}
               <select name="supplierId" required>
-                <option value="">Sélectionner</option>
+                <option value="">{t(" Sélectionner ")}</option>
                 {suppliers.data
                   ?.filter((s: any) => s.active)
                   .map((s: any) => (
@@ -1766,7 +1867,7 @@ function Orders() {
               </select>
             </label>
             <label>
-              Rechercher un article
+              {t(" Rechercher un article ")}
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -1818,20 +1919,20 @@ function Orders() {
                     variant="secondary"
                     onClick={() => setLines(lines.filter((l) => l.id !== i.id))}
                   >
-                    Retirer
+                    {t(" Retirer ")}
                   </Button>
                 </div>
               </label>
             ))}
             <Button disabled={busy || !lines.length}>
-              Enregistrer la commande
+              {t(" Enregistrer la commande ")}
             </Button>
           </form>
         </Modal>
       )}
       {receiving && (
         <Modal
-          title="Réception des marchandises"
+          title={t("Réception des marchandises")}
           close={() => setReceiving(null)}
         >
           <OrderReceipt
@@ -1847,6 +1948,9 @@ function Orders() {
   );
 }
 function Sales() {
+  useLocale();
+  const actor = React.useContext(Session);
+  const [aftercare, setAftercare] = useState<string | null>(null);
   const q = useData("sales");
   const [receipt, setReceipt] = useState<any>(null);
   const [cancel, setCancel] = useState<any>(null);
@@ -1855,8 +1959,10 @@ function Sales() {
   return (
     <>
       <Header
-        title="Historique des ventes"
-        subtitle="Ventes et affectations de lots conservées. Annulations par compensation."
+        title={t("Historique des ventes")}
+        subtitle={t(
+          "Ventes et affectations de lots conservées. Annulations par compensation.",
+        )}
       />
       <section className="card">
         <Load query={q}>
@@ -1865,11 +1971,11 @@ function Sales() {
               <table>
                 <thead>
                   <tr>
-                    <th>Référence</th>
-                    <th>Date</th>
-                    <th>Articles</th>
-                    <th>Total</th>
-                    <th>Statut</th>
+                    <th>{t(" Référence ")}</th>
+                    <th>{t(" Date ")}</th>
+                    <th>{t(" Articles ")}</th>
+                    <th>{t(" Total ")}</th>
+                    <th>{t(" Statut ")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -1890,7 +1996,9 @@ function Sales() {
                         <Badge
                           tone={s.status === "COMPLETED" ? "green" : "red"}
                         >
-                          {s.status === "COMPLETED" ? "Validée" : "Annulée"}
+                          {s.status === "COMPLETED"
+                            ? t("Validée")
+                            : t("Annulée")}
                         </Badge>
                       </td>
                       <td>
@@ -1899,16 +2007,25 @@ function Sales() {
                             variant="secondary"
                             onClick={() => setReceipt(s)}
                           >
-                            Ticket
+                            {t(" Ticket ")}
                           </Button>
-                          {s.status === "COMPLETED" && (
+                          {actor.permissions.includes("cancel") && (
                             <Button
                               variant="secondary"
-                              onClick={() => setCancel(s)}
+                              onClick={() => setAftercare(s.id)}
                             >
-                              Annuler
+                              {t(" Retours / remboursements ")}
                             </Button>
                           )}
+                          {s.status === "COMPLETED" &&
+                            actor.permissions.includes("cancel") && (
+                              <Button
+                                variant="secondary"
+                                onClick={() => setCancel(s)}
+                              >
+                                {t(" Annuler ")}
+                              </Button>
+                            )}
                         </div>
                       </td>
                     </tr>
@@ -1921,8 +2038,16 @@ function Sales() {
         </Load>
       </section>
       {receipt && <Receipt sale={receipt} close={() => setReceipt(null)} />}{" "}
+      {aftercare && (
+        <Modal
+          title={t("Retours et remboursements")}
+          close={() => setAftercare(null)}
+        >
+          <SaleAftercare id={aftercare} actor={actor} />
+        </Modal>
+      )}
       {cancel && (
-        <Modal title="Annuler la vente" close={() => setCancel(null)}>
+        <Modal title={t("Annuler la vente")} close={() => setCancel(null)}>
           <form
             className="form"
             onSubmit={async (e) => {
@@ -1934,7 +2059,9 @@ function Sales() {
                 await client.invalidateQueries();
                 setCancel(null);
                 notify(
-                  "Vente compensée. Le remboursement reste à effectuer et contrôler manuellement.",
+                  t(
+                    "Vente compensée. Le remboursement reste à effectuer et contrôler manuellement.",
+                  ),
                 );
               } catch (e: any) {
                 notify(e.message);
@@ -1944,16 +2071,16 @@ function Sales() {
             }}
           >
             <p className="info">
-              Confirmez que les articles n’ont pas quitté l’officine ou qu’ils
-              sont aptes à être réintégrés. Les quantités seront remises dans
-              leurs lots d’origine. Aucun remboursement bancaire n’est exécuté.
+              {t(
+                " Confirmez que les articles n’ont pas quitté l’officine ou qu’ils sont aptes à être réintégrés. Les quantités seront remises dans leurs lots d’origine. Aucun remboursement bancaire n’est exécuté. ",
+              )}
             </p>
             <label>
-              Motif
+              {t(" Motif ")}
               <input name="reason" minLength={5} required />
             </label>
             <Button variant="destructive" disabled={busy}>
-              Confirmer l’annulation et la réintégration
+              {t(" Confirmer l’annulation et la réintégration ")}
             </Button>
           </form>
         </Modal>
@@ -1962,6 +2089,7 @@ function Sales() {
   );
 }
 function Team() {
+  useLocale();
   const q = useData("users");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1969,16 +2097,20 @@ function Team() {
   return (
     <>
       <Header
-        title="Équipe & permissions"
-        subtitle="Administrateur, pharmacien habilité, caissier et gestionnaire de stock."
+        title={t("Équipe & permissions")}
+        subtitle={t(
+          "Administrateur, pharmacien habilité, caissier et gestionnaire de stock.",
+        )}
       >
         <Button onClick={() => setAdding(true)}>
-          <Plus size={17} /> Ajouter un employé
+          <Plus size={17} />
+          {t(" Ajouter un employé ")}
         </Button>
       </Header>
       <div className="info">
-        Seul le rôle PHARMACIST peut valider une délivrance sur ordonnance.
-        L’administrateur gère les comptes mais ne contourne pas ce contrôle.
+        {t(
+          " Seul le rôle PHARMACIST peut valider une délivrance sur ordonnance. L’administrateur gère les comptes mais ne contourne pas ce contrôle. ",
+        )}
       </div>
       <section className="card">
         <Load query={q}>
@@ -1986,10 +2118,10 @@ function Team() {
             <table>
               <thead>
                 <tr>
-                  <th>Nom</th>
-                  <th>E-mail</th>
-                  <th>Rôle</th>
-                  <th>État</th>
+                  <th>{t(" Nom ")}</th>
+                  <th>{t(" E-mail ")}</th>
+                  <th>{t(" Rôle ")}</th>
+                  <th>{t(" État ")}</th>
                   <th />
                 </tr>
               </thead>
@@ -2001,7 +2133,7 @@ function Team() {
                     <td>
                       <Badge tone="blue">{u.role.name}</Badge>
                     </td>
-                    <td>{u.active ? "Actif" : "Désactivé"}</td>
+                    <td>{u.active ? t("Actif") : t("Désactivé")}</td>
                     <td>
                       <Button
                         variant="secondary"
@@ -2020,7 +2152,7 @@ function Team() {
                           }
                         }}
                       >
-                        {u.active ? "Désactiver" : "Réactiver"}
+                        {u.active ? t("Désactiver") : t("Réactiver")}
                       </Button>
                     </td>
                   </tr>
@@ -2031,7 +2163,7 @@ function Team() {
         </Load>
       </section>
       {adding && (
-        <Modal title="Ajouter un employé" close={() => setAdding(false)}>
+        <Modal title={t("Ajouter un employé")} close={() => setAdding(false)}>
           <form
             className="form"
             onSubmit={async (e) => {
@@ -2042,7 +2174,7 @@ function Team() {
                 await api("users", "POST", f);
                 await client.invalidateQueries();
                 setAdding(false);
-                notify("Compte créé");
+                notify(t("Compte créé"));
               } catch (e: any) {
                 notify(e.message);
               } finally {
@@ -2051,15 +2183,15 @@ function Team() {
             }}
           >
             <label>
-              Nom
+              {t(" Nom ")}
               <input name="name" required />
             </label>
             <label>
-              E-mail
+              {t(" E-mail ")}
               <input name="email" type="email" required />
             </label>
             <label>
-              Mot de passe initial
+              {t(" Mot de passe initial ")}
               <input
                 name="password"
                 type="password"
@@ -2069,7 +2201,7 @@ function Team() {
               />
             </label>
             <label>
-              Rôle
+              {t(" Rôle ")}
               <select name="role">
                 <option>CASHIER</option>
                 <option>STOCK</option>
@@ -2077,7 +2209,7 @@ function Team() {
                 <option>ADMIN</option>
               </select>
             </label>
-            <Button disabled={busy}>Créer le compte</Button>
+            <Button disabled={busy}>{t(" Créer le compte ")}</Button>
           </form>
         </Modal>
       )}
@@ -2085,6 +2217,7 @@ function Team() {
   );
 }
 function SettingsPage() {
+  useLocale();
   const q = useData("settings");
   const audit = useData("audit");
   const notify = React.useContext(Notice);
@@ -2092,8 +2225,8 @@ function SettingsPage() {
   return (
     <>
       <Header
-        title="Paramètres de l’officine"
-        subtitle="Informations affichées sur les reçus et journal d’audit."
+        title={t("Paramètres de l’officine")}
+        subtitle={t("Informations affichées sur les reçus et journal d’audit.")}
       />
       <Load query={q}>
         {(d) => (
@@ -2106,7 +2239,7 @@ function SettingsPage() {
               try {
                 await api("settings", "PUT", f);
                 await client.invalidateQueries();
-                notify("Paramètres enregistrés");
+                notify(t("Paramètres enregistrés"));
               } catch (e: any) {
                 notify(e.message);
               } finally {
@@ -2115,9 +2248,9 @@ function SettingsPage() {
             }}
           >
             {[
-              ["name", "Nom"],
-              ["address", "Adresse"],
-              ["phone", "Téléphone"],
+              ["name", t("Nom")],
+              ["address", t("Adresse")],
+              ["phone", t("Téléphone")],
             ].map(([k, l]) => (
               <label key={k}>
                 {l}
@@ -2125,24 +2258,25 @@ function SettingsPage() {
               </label>
             ))}
             <p className="muted">
-              Devise : MAD · Fuseau : Africa/Casablanca · Tickets imprimables
-              via le système.
+              {t(
+                " Devise : MAD · Fuseau : Africa/Casablanca · Tickets imprimables via le système. ",
+              )}
             </p>
-            <Button disabled={busy}>Enregistrer</Button>
+            <Button disabled={busy}>{t(" Enregistrer ")}</Button>
           </form>
         )}
       </Load>
       <section className="card spaced">
-        <h2>Journal d’audit</h2>
+        <h2>{t(" Journal d’audit ")}</h2>
         <Load query={audit}>
           {(rows) => (
             <table>
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Action</th>
-                  <th>Entité</th>
-                  <th>Utilisateur</th>
+                  <th>{t(" Date ")}</th>
+                  <th>{t(" Action ")}</th>
+                  <th>{t(" Entité ")}</th>
+                  <th>{t(" Utilisateur ")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2163,6 +2297,7 @@ function SettingsPage() {
   );
 }
 function Sync() {
+  useLocale();
   const q = useQuery({
     queryKey: ["sync/status"],
     queryFn: () => api("sync/status"),
@@ -2173,8 +2308,10 @@ function Sync() {
   return (
     <>
       <Header
-        title="Synchronisation cloud"
-        subtitle="Le serveur local conserve l’autorité sur les ventes et le stock."
+        title={t("Synchronisation cloud")}
+        subtitle={t(
+          "Le serveur local conserve l’autorité sur les ventes et le stock.",
+        )}
       >
         <Button
           disabled={busy}
@@ -2184,10 +2321,10 @@ function Sync() {
               const r = await api("sync/run", "POST");
               notify(
                 r.error
-                  ? "Cloud indisponible : " + r.error
+                  ? t("Cloud indisponible : ") + r.error
                   : r.busy
-                    ? "Synchronisation déjà en cours"
-                    : `${r.sent} événement(s) transmis`,
+                    ? t("Synchronisation déjà en cours")
+                    : `${r.sent} ${t("événements transmis")}`,
               );
               await q.refetch();
             } catch (e: any) {
@@ -2197,51 +2334,52 @@ function Sync() {
             }
           }}
         >
-          <RefreshCw size={17} /> Synchroniser maintenant
+          <RefreshCw size={17} />
+          {t(" Synchroniser maintenant ")}
         </Button>
       </Header>
       <p className="info">
-        Sans Internet, la caisse fonctionne tant que le serveur et le réseau
-        locaux restent disponibles. Le cloud reçoit un journal immuable ; il ne
-        remplace pas votre stock local.
+        {t(
+          " Sans Internet, la caisse fonctionne tant que le serveur et le réseau locaux restent disponibles. Le cloud reçoit un journal immuable ; il ne remplace pas votre stock local. ",
+        )}
       </p>
       <Load query={q}>
         {(d) => (
           <>
             <div className="stats">
               <Stat
-                label="À transmettre"
+                label={t("À transmettre")}
                 value={d.pending}
                 icon={<RefreshCw />}
-                hint="Conservés dans l’outbox locale"
+                hint={t("Conservés dans l’outbox locale")}
               />
               <Stat
-                label="Accusés reçus"
+                label={t("Accusés reçus")}
                 value={d.acknowledged}
                 icon={<Check />}
-                hint="Réception cloud confirmée"
+                hint={t("Réception cloud confirmée")}
               />
               <Stat
-                label="Dernier succès"
+                label={t("Dernier succès")}
                 value={
                   d.checkpoint?.lastSuccessAt
                     ? date(d.checkpoint.lastSuccessAt)
                     : "—"
                 }
                 icon={<Activity />}
-                hint="Reprise automatique toutes les 15 s"
+                hint={t("Reprise automatique toutes les 15 s")}
               />
             </div>
             <section className="card">
-              <h2>Journal de transmission</h2>
+              <h2>{t(" Journal de transmission ")}</h2>
               <table>
                 <thead>
                   <tr>
-                    <th>Événement</th>
-                    <th>Date</th>
-                    <th>Essais</th>
-                    <th>État</th>
-                    <th>Dernière erreur</th>
+                    <th>{t(" Événement ")}</th>
+                    <th>{t(" Date ")}</th>
+                    <th>{t(" Essais ")}</th>
+                    <th>{t(" État ")}</th>
+                    <th>{t(" Dernière erreur ")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2255,7 +2393,7 @@ function Sync() {
                       <td>{e.attempts}</td>
                       <td>
                         <Badge tone={e.acknowledgedAt ? "green" : "amber"}>
-                          {e.acknowledgedAt ? "Reçu" : "En attente"}
+                          {e.acknowledgedAt ? t("Reçu") : t("En attente")}
                         </Badge>
                       </td>
                       <td>{e.lastError || "—"}</td>

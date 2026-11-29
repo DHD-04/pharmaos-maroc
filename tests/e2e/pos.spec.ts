@@ -1,4 +1,166 @@
 import { test, expect } from "@playwright/test";
+test("retour partiel, remboursement espèces après réponse perdue et décision pharmacien", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Mot de passe").fill(process.env.SEED_PASSWORD!);
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Votre officine, en un regard" }),
+  ).toBeVisible();
+  const headers = { "x-pharmaos-request": "1" };
+  const name = "Remboursement E2E " + Date.now();
+  const register = await (
+    await page.request.post("/api/v1/cash/registers", {
+      headers,
+      data: { name },
+    })
+  ).json();
+  const session = await (
+    await page.request.post("/api/v1/cash/sessions", {
+      headers,
+      data: {
+        registerId: register.id,
+        openingKey: crypto.randomUUID(),
+        openingAmount: "200.00",
+      },
+    })
+  ).json();
+  const products = await (
+    await page.request.get("/api/v1/products?active=true&q=DEMO0001")
+  ).json();
+  const saleResponse = await page.request.post("/api/v1/sales", {
+    headers,
+    data: {
+      idempotencyKey: crypto.randomUUID(),
+      cashSessionId: session.id,
+      items: [{ productId: products.items[0].id, quantity: 2 }],
+      method: "CASH",
+      received: "100.00",
+    },
+  });
+  expect(saleResponse.status()).toBe(201);
+  const sale = await saleResponse.json();
+  const allocation = sale.items[0].batches[0];
+  const reason = "Retour contrôle E2E " + Date.now();
+  await page.goto("/sales");
+  const row = page
+    .getByRole("row")
+    .filter({ hasText: "#" + sale.id.slice(0, 8) });
+  await row.getByRole("button", { name: "Retours / remboursements" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Retours et remboursements",
+  });
+  await dialog
+    .getByLabel("Retour lot " + allocation.batch.number, { exact: true })
+    .fill("1");
+  await dialog.getByLabel("Motif du retour").fill(reason);
+  await dialog
+    .getByRole("button", { name: "Enregistrer le retour en quarantaine" })
+    .click();
+  await expect(
+    dialog.locator("section.card").getByText(/En quarantaine/),
+  ).toBeVisible();
+  await dialog.getByLabel("Session de remboursement").selectOption(session.id);
+  await dialog
+    .getByLabel("Motif du remboursement")
+    .fill("Règlement test espèces");
+  await dialog.getByRole("checkbox").check();
+  await page.route("**/api/v1/sales/*/refunds", async (route) => {
+    const r = await route.fetch();
+    expect(r.status()).toBe(201);
+    await route.abort("failed");
+  });
+  await dialog
+    .getByRole("button", { name: "Enregistrer le remboursement", exact: true })
+    .click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await page.unroute("**/api/v1/sales/*/refunds");
+  await page.reload();
+  await row.getByRole("button", { name: "Retours / remboursements" }).click();
+  await dialog.getByRole("button", { name: "Réessayer la demande" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Réessayer la demande" }),
+  ).toHaveCount(0);
+  const detail = await (
+    await page.request.get(`/api/v1/sales/${sale.id}/returns`)
+  ).json();
+  expect(detail.refunds).toHaveLength(1);
+  expect(detail.refundDue).toBe("0.00");
+  const cash = await (
+    await page.request.get(`/api/v1/cash/sessions/${session.id}`)
+  ).json();
+  expect(cash.expectedAmount).toBe("212.50");
+  await dialog.screenshot({ path: "output/playwright/returns-refund.png" });
+  await page.request.post("/api/v1/auth/logout", { headers, data: {} });
+  await page.goto("/");
+  await page.getByLabel("Adresse e-mail").fill("pharmacien@demo.pharmaos.test");
+  await page.getByLabel("Mot de passe").fill(process.env.SEED_PASSWORD!);
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Votre officine, en un regard" }),
+  ).toBeVisible();
+  await page.goto("/quarantine");
+  const card = page.locator("section.card").filter({ hasText: reason });
+  await expect(card).toBeVisible();
+  await card.getByLabel("Décision").selectOption("RESTOCKED");
+  await card
+    .getByLabel("Justification du contrôle")
+    .fill("Contrôle fictif avant remise en stock");
+  await card.screenshot({ path: "output/playwright/quarantine.png" });
+  await card.getByRole("button", { name: "Confirmer la décision" }).click();
+  await expect(card).toHaveCount(0);
+});
+test("arabe : écrans traduits, RTL et panier conservé au changement de langue", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Mot de passe").fill(process.env.SEED_PASSWORD!);
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Votre officine, en un regard" }),
+  ).toBeVisible();
+  await page.goto("/pos");
+  await page.getByLabel("Code-barres", { exact: true }).fill("DEMO0001");
+  await page.getByLabel("Code-barres", { exact: true }).press("Enter");
+  await expect(page.getByLabel("Quantité Sérum Démo 100 ml")).toHaveValue("1");
+  await page.getByLabel("Langue").selectOption("ar");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByLabel("الكمية Sérum Démo 100 ml")).toHaveValue("1");
+  await expect(
+    page.getByRole("button", { name: "تأكيد الدفع", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("اللغة").selectOption("fr");
+  await expect(page.getByLabel("Quantité Sérum Démo 100 ml")).toHaveValue("1");
+  await page.getByLabel("Langue").selectOption("ar");
+  for (const [path, heading] of [
+    ["/", "صيدليتك في لمحة"],
+    ["/products", "كتالوج المنتجات"],
+    ["/stock", "إدارة المخزون"],
+    ["/orders", "الطلبات والاستلام"],
+    ["/quarantine", "حجر المرتجعات"],
+    ["/users", "الفريق والصلاحيات"],
+    ["/reports", "تقارير النشاط"],
+    ["/cash", "جلسات الصندوق"],
+  ]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("heading", { name: heading, exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  }
+  await page.screenshot({
+    path: "output/playwright/arabic-cash.png",
+    fullPage: true,
+  });
+  await page.goto("/");
+  await expect(page.locator(".recharts-bar-rectangle").first()).toBeVisible();
+  await page.waitForTimeout(1200); // Wait for the chart animation before the visual artifact.
+  await page.screenshot({
+    path: "output/playwright/arabic-dashboard.png",
+    fullPage: true,
+  });
+});
 test("connexion, scan clavier, encaissement, ticket, stock et navigation", async ({
   page,
 }) => {
@@ -97,7 +259,7 @@ test("connexion, scan clavier, encaissement, ticket, stock et navigation", async
   }
   await page.getByLabel("Langue").selectOption("ar");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await page.getByLabel("Langue").selectOption("fr");
+  await page.getByLabel("اللغة").selectOption("fr");
   expect(errors).toEqual([]);
 });
 test("session de caisse : ouverture, vente, comptage avec écart et clôture", async ({

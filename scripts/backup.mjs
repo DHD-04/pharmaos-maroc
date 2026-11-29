@@ -3,6 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { encryptBackup } from "./backup-crypto.mjs";
 const db = new PrismaClient();
 const quote = (s) => '"' + s.replaceAll('"', '""') + '"';
 try {
@@ -35,16 +36,22 @@ try {
     (_key, value) => (typeof value === "bigint" ? value.toString() : value),
     2,
   );
-  mkdirSync(".runtime/backups", { recursive: true });
+  const directory = process.env.BACKUP_DIR || ".runtime/backups";
+  mkdirSync(directory, { recursive: true });
+  const encrypted = !!process.env.BACKUP_ENCRYPTION_KEY;
+  const output = encrypted
+    ? encryptBackup(serialized, process.env.BACKUP_ENCRYPTION_KEY)
+    : Buffer.from(serialized);
   const file = path.resolve(
-    ".runtime/backups/pharmaos-" +
+    directory +
+      "/pharmaos-" +
       new Date().toISOString().replace(/[:.]/g, "-") +
-      ".json",
+      (encrypted ? ".json.enc" : ".json"),
   );
-  writeFileSync(file, serialized, { mode: 0o600 });
+  writeFileSync(file, output, { mode: 0o600 });
   writeFileSync(
     file + ".sha256",
-    createHash("sha256").update(serialized).digest("hex"),
+    createHash("sha256").update(output).digest("hex"),
   );
   console.log(
     "Sauvegarde logique écrite : " +

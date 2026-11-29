@@ -20,7 +20,7 @@ Le montant d’une vente est net de monnaie rendue : recevoir 100 MAD pour une v
 
 **Écart = espèces comptées − espèces attendues.** Un écart négatif indique un manque. Exemple testé : fond 200 MAD + vente 12,50 MAD = 212,50 MAD attendus ; comptage 210 MAD ; écart −2,50 MAD.
 
-Les annulations enregistrent un remboursement **dû**, sans prouver une sortie physique d’argent. Elles ne diminuent donc pas automatiquement les espèces attendues ; le total dû est affiché séparément. Les mouvements d’espèces ne soldent pas ces remboursements et ne remplacent pas une comptabilité complète.
+Les annulations enregistrent un remboursement **dû**, sans prouver une sortie physique d’argent. Elles ne diminuent donc pas automatiquement les espèces attendues ; le total dû est affiché séparément. Les apports/retraits manuels ne soldent pas ces remboursements et ne remplacent pas une comptabilité complète.
 
 ## Apports et retraits — 25 novembre 2026
 
@@ -30,7 +30,7 @@ Un retrait supérieur aux espèces attendues est refusé. Exemple : fond de 200 
 
 En cas de réponse réseau incertaine, le formulaire conserve la demande dans ce navigateur et propose **Réessayer le mouvement**, même après rechargement. Ne pas enregistrer la même opération depuis un autre navigateur : les demandes indépendantes ont des clés différentes. Une erreur de validation permet de corriger le formulaire. Après clôture, aucun nouveau mouvement n’est accepté ; seule la répétition d’une demande déjà validée peut renvoyer son résultat.
 
-Les mouvements ne peuvent pas être modifiés ou supprimés par l’API. Une correction éventuelle se fait par un nouveau mouvement opposé, justifié, pendant que la session est ouverte. Il n’existe pas encore de rapprochement bancaire ni de règlement des remboursements.
+Les mouvements ne peuvent pas être modifiés ou supprimés par l’API. Une correction éventuelle se fait par un nouveau mouvement opposé, justifié, pendant que la session est ouverte. Le rapprochement bancaire reste absent. Pour un remboursement, utiliser le parcours dédié dans Historique des ventes : il crée lui-même la sortie de caisse et réduit le solde dû, sans double retrait. Voir RETURNS_REFUNDS.md.
 
 La migration additive `202611250001_cash_movements` crée `CashMovement` et ajoute les totaux d’apport/retrait aux sessions. Les rapports antérieurs conservent leurs montants et des totaux de mouvement nuls. Les apports, retraits, ventes et clôtures utilisent le même verrou transactionnel ; audit et événement `CASH_MOVEMENT_RECORDED` sont enregistrés dans la même transaction.
 

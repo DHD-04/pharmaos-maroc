@@ -1,0 +1,5 @@
+{$PHARMAOS_HOSTNAME} {
+  tls internal
+  encode gzip
+  reverse_proxy local-api:4310
+}

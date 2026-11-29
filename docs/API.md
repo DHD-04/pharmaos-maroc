@@ -68,3 +68,14 @@ Une nouvelle vente exige cashSessionId. Une répétition de vente historique dé
 - `GET cash/sessions/:id/movements?page=1` : `{items, total, page}`, 20 mouvements par page, plus récents en premier ; droit `sell` et isolation par pharmacie.
 
 Une répétition avec la même clé et le même contenu normalisé renvoie le mouvement initial, y compris après clôture. Un autre contenu, une session fermée pour une nouvelle demande ou un retrait dépassant le solde attendu renvoie 409. Aucun endpoint d’édition/suppression. Les détails courants et clôturés incluent `cashIn` et `cashOut`. L’événement cloud `CASH_MOVEMENT_RECORDED` contient le mouvement et suit le protocole d’idempotence habituel.
+
+## Retours et remboursements
+
+- GET sales/:id/returns : vente, allocations, retours, règlements et refundDue restant ; droit cancel.
+- POST sales/:id/returns : {idempotencyKey, reason, lines:[{allocationId,quantity}]} ; droit cancel, lot de la vente et quantité restante contrôlés.
+- GET quarantine?page=1 : lignes en quarantaine, 20 par page, droit stock.
+- POST quarantine/:id/resolve : {status: RESTOCKED ou DISPOSED, reason} ; rôle PHARMACIST et droit stock.
+- POST sales/:id/refunds : {idempotencyKey, amount, method, reason, cashSessionId? , externalReference?, externalConfirmed?}. Droit cancel ; CASH exige une caisse ouverte autorisée et assez d’espèces ; CARD exige confirmation et référence externe, sans session espèces.
+- GET /api/health : état minimal de la connexion PostgreSQL, sans authentification.
+
+Les retours et règlements sont idempotents, isolés par pharmacie et transactionnels avec audit/outbox. Pas d’appel bancaire. Types cloud ajoutés : SALE_RETURNED, RETURN_RESOLVED, REFUND_SETTLED. Dashboard ajoute grossTotal et returnedTotal ; total, graphique et quantités nettes déduisent les retours des ventes sélectionnées.

@@ -1,3 +1,4 @@
+import { t, useLocale, locale } from "./i18n";
 import { useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -7,7 +8,7 @@ import { api, mad } from "./api";
 import "./cash.css";
 import CashMovements from "./CashMovements";
 const stamp = (s: string) =>
-  new Intl.DateTimeFormat("fr-MA", {
+  new Intl.DateTimeFormat(locale(), {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "Africa/Casablanca",
@@ -19,6 +20,7 @@ export default function CashSessions({
   actor: any;
   notify: (s: string) => void;
 }) {
+  useLocale();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [registerId, setRegisterId] = useState(
@@ -68,19 +70,20 @@ export default function CashSessions({
     <>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">GESTION DE CAISSE</p>
-          <h1>Sessions de caisse</h1>
+          <p className="eyebrow">{t(" GESTION DE CAISSE ")}</p>
+          <h1>{t(" Sessions de caisse ")}</h1>
           <p className="muted">
-            Fond initial, encaissements, comptage et clôture traçable.
+            {t(" Fond initial, encaissements, comptage et clôture traçable. ")}
           </p>
         </div>
-        <Button onClick={() => navigate("/pos")}>Aller à la caisse</Button>
+        <Button onClick={() => navigate("/pos")}>
+          {t(" Aller à la caisse ")}
+        </Button>
       </div>
       <p className="info">
-        Les espèces attendues comprennent le fond initial et les ventes en
-        espèces, nettes de monnaie rendue, plus les apports et moins les
-        retraits. Les cartes sont séparées. Un remboursement « dû » n’est pas
-        une sortie d’argent et n’est pas déduit automatiquement.
+        {t(
+          " Les espèces attendues comprennent le fond initial et les ventes en espèces, nettes de monnaie rendue, plus les apports et moins les retraits. Les cartes sont séparées. Un remboursement « dû » n’est pas une sortie d’argent et n’est pas déduit automatiquement. ",
+        )}
       </p>
       {(registers.error || history.error || detail.error || error) && (
         <p role="alert" className="error">
@@ -91,14 +94,14 @@ export default function CashSessions({
         </p>
       )}
       {registers.isPending ? (
-        <p>Chargement des caisses…</p>
+        <p>{t(" Chargement des caisses… ")}</p>
       ) : (
         <section className="card">
           <div className="toolbar">
             <label>
-              Caisse physique
+              {t(" Caisse physique ")}
               <select
-                aria-label="Caisse physique"
+                aria-label={t("Caisse physique")}
                 value={selected?.id || ""}
                 onChange={(e) => {
                   setRegisterId(e.target.value);
@@ -111,7 +114,7 @@ export default function CashSessions({
                 {registers.data?.map((r: any) => (
                   <option value={r.id} key={r.id}>
                     {r.name}
-                    {r.sessions.length ? " · ouverte" : " · fermée"}
+                    {r.sessions.length ? t(" · ouverte") : t(" · fermée")}
                   </option>
                 ))}
               </select>
@@ -128,20 +131,20 @@ export default function CashSessions({
                     setRegisterId(r.id);
                     setDetailId("");
                     form.reset();
-                    notify("Caisse créée");
+                    notify(t("Caisse créée"));
                   });
                 }}
               >
                 <input
-                  aria-label="Nom de la nouvelle caisse"
+                  aria-label={t("Nom de la nouvelle caisse")}
                   name="name"
-                  placeholder="Nom d’une nouvelle caisse"
+                  placeholder={t("Nom d’une nouvelle caisse")}
                   minLength={2}
                   required
                 />
                 <Button disabled={busy}>
                   <Plus size={16} />
-                  Créer
+                  {t(" Créer ")}
                 </Button>
               </form>
             )}
@@ -166,86 +169,103 @@ export default function CashSessions({
                   );
                   setDetailId(opened.id);
                   openingKey.current = crypto.randomUUID();
-                  notify("Session de caisse ouverte");
+                  notify(t("Session de caisse ouverte"));
                 });
               }}
             >
-              <h2>Ouvrir une session</h2>
+              <h2>{t(" Ouvrir une session ")}</h2>
               <label>
-                Fond initial en espèces (MAD)
+                {t(" Fond initial en espèces (MAD) ")}
                 <input
                   name="openingAmount"
-                  aria-label="Fond initial en espèces (MAD)"
+                  aria-label={t("Fond initial en espèces (MAD)")}
                   inputMode="decimal"
                   pattern="[0-9]+([.][0-9]{1,2})?"
                   defaultValue="0.00"
                   required
                 />
               </label>
-              <Button disabled={busy}>Ouvrir la caisse</Button>
+              <Button disabled={busy}>{t(" Ouvrir la caisse ")}</Button>
             </form>
           )}
-          {id && detail.isPending && <p>Chargement de la session…</p>}
+          {id && detail.isPending && <p>{t(" Chargement de la session… ")}</p>}
           {s && (
             <>
               <div className="cash-report receipt">
                 <h2>
-                  {s.closedAt ? "Rapport de clôture" : "Session en cours"} ·{" "}
-                  {s.register.name}
+                  {s.closedAt ? t("Rapport de clôture") : t("Session en cours")}{" "}
+                  · {s.register.name}
                 </h2>
                 <p>
-                  Session : {s.id}
+                  {t(" Session : ")}
+                  {s.id}
                   <br />
-                  Ouverte le {stamp(s.openedAt)}
+                  {t(" Ouverte le ")}
+                  {stamp(s.openedAt)}
                   {s.closedAt && (
                     <>
                       <br />
-                      Clôturée le {stamp(s.closedAt)}
+                      {t(" Clôturée le ")}
+                      {stamp(s.closedAt)}
                     </>
                   )}
                 </p>
                 <div className="stats">
-                  <Summary label="Fond initial" value={s.openingAmount} />
-                  <Summary label="Ventes espèces" value={s.cashSales || "0"} />
-                  <Summary label="Apports d’espèces" value={s.cashIn || "0"} />
+                  <Summary label={t("Fond initial")} value={s.openingAmount} />
                   <Summary
-                    label="Retraits d’espèces"
+                    label={t("Ventes espèces")}
+                    value={s.cashSales || "0"}
+                  />
+                  <Summary
+                    label={t("Apports d’espèces")}
+                    value={s.cashIn || "0"}
+                  />
+                  <Summary
+                    label={t("Retraits d’espèces")}
                     value={s.cashOut || "0"}
                   />
                   <Summary
-                    label="Ventes carte (TPE)"
+                    label={t("Ventes carte (TPE)")}
                     value={s.cardSales || "0"}
                   />
                   <Summary
-                    label="Espèces attendues"
+                    label={t("Espèces attendues")}
                     value={s.expectedAmount || s.openingAmount}
                   />
                 </div>
                 {Number(s.refundDue) > 0 && (
                   <p className="info">
-                    Remboursements dus : {mad(s.refundDue)} — non déduits des
-                    espèces attendues.
+                    {t(" Remboursements dus : ")}
+                    {mad(s.refundDue)}
+                    {t(" — non déduits des espèces attendues. ")}
                   </p>
                 )}
                 {s.closedAt && (
                   <>
                     <div className="stats">
                       <Summary
-                        label="Espèces comptées"
+                        label={t("Espèces comptées")}
                         value={s.countedAmount}
                       />
-                      <Summary label="Écart de caisse" value={s.difference} />
+                      <Summary
+                        label={t("Écart de caisse")}
+                        value={s.difference}
+                      />
                     </div>
                     <p>
-                      Justification : {s.closeReason || "Aucun écart"}
+                      {t(" Justification : ")}
+                      {s.closeReason || t("Aucun écart")}
                       <br />
-                      Ouverture par : {s.openedBy || "Historique"}
+                      {t(" Ouverture par : ")}
+                      {s.openedBy || t("Historique")}
                       <br />
-                      Clôture par : {s.closedBy || "Historique"}
+                      {t(" Clôture par : ")}
+                      {s.closedBy || t("Historique")}
                     </p>
                     <p>
-                      Document interne de caisse — données fictives, sans valeur
-                      de facture fiscale.
+                      {t(
+                        " Document interne de caisse — données fictives, sans valeur de facture fiscale. ",
+                      )}
                     </p>
                   </>
                 )}
@@ -268,7 +288,7 @@ export default function CashSessions({
                       navigate("/pos");
                     }}
                   >
-                    Utiliser cette caisse pour les ventes
+                    {t(" Utiliser cette caisse pour les ventes ")}
                   </Button>
                   {canClose ? (
                     <form
@@ -283,21 +303,23 @@ export default function CashSessions({
                           );
                           setDetailId(closed.id);
                           notify(
-                            "Clôture enregistrée. Les nouvelles ventes sur cette session sont bloquées.",
+                            t(
+                              "Clôture enregistrée. Les nouvelles ventes sur cette session sont bloquées.",
+                            ),
                           );
                         });
                       }}
                     >
-                      <h2>Clôturer après comptage</h2>
+                      <h2>{t(" Clôturer après comptage ")}</h2>
                       <p className="muted">
-                        Terminez les encaissements sur les autres postes avant
-                        de confirmer. Le serveur recalcule le montant attendu au
-                        moment de la clôture.
+                        {t(
+                          " Terminez les encaissements sur les autres postes avant de confirmer. Le serveur recalcule le montant attendu au moment de la clôture. ",
+                        )}
                       </p>
                       <label>
-                        Espèces réellement comptées (MAD)
+                        {t(" Espèces réellement comptées (MAD) ")}
                         <input
-                          aria-label="Espèces réellement comptées (MAD)"
+                          aria-label={t("Espèces réellement comptées (MAD)")}
                           inputMode="decimal"
                           pattern="[0-9]+([.][0-9]{1,2})?"
                           required
@@ -306,17 +328,19 @@ export default function CashSessions({
                         />
                       </label>
                       <label>
-                        Justification de l’écart
+                        {t(" Justification de l’écart ")}
                         <input
-                          aria-label="Justification de l’écart"
+                          aria-label={t("Justification de l’écart")}
                           maxLength={500}
                           value={reason}
                           onChange={(e) => setReason(e.target.value)}
-                          placeholder="Obligatoire si le comptage diffère du montant attendu"
+                          placeholder={t(
+                            "Obligatoire si le comptage diffère du montant attendu",
+                          )}
                         />
                       </label>
                       <p>
-                        Écart indicatif :{" "}
+                        {t(" Écart indicatif : ")}{" "}
                         <b>
                           {counted
                             ? mad(Number(counted) - Number(s.expectedAmount))
@@ -325,13 +349,14 @@ export default function CashSessions({
                       </p>
                       <Button disabled={busy}>
                         <LockKeyhole size={16} />
-                        Confirmer la clôture
+                        {t(" Confirmer la clôture ")}
                       </Button>
                     </form>
                   ) : (
                     <p className="info spaced">
-                      La clôture est réservée à l’employé ayant ouvert cette
-                      caisse ou à un administrateur.
+                      {t(
+                        " La clôture est réservée à l’employé ayant ouvert cette caisse ou à un administrateur. ",
+                      )}
                     </p>
                   )}
                 </>
@@ -340,7 +365,7 @@ export default function CashSessions({
                 <div className="inline">
                   <Button onClick={() => window.print()}>
                     <Printer size={16} />
-                    Imprimer la clôture
+                    {t(" Imprimer la clôture ")}
                   </Button>
                   <Button
                     variant="secondary"
@@ -350,7 +375,7 @@ export default function CashSessions({
                       setReason("");
                     }}
                   >
-                    Retour à la caisse actuelle
+                    {t(" Retour à la caisse actuelle ")}
                   </Button>
                 </div>
               )}
@@ -358,23 +383,24 @@ export default function CashSessions({
           )}
           {!selected && (
             <p>
-              Aucune caisse. Un administrateur doit créer la première caisse
-              physique.
+              {t(
+                " Aucune caisse. Un administrateur doit créer la première caisse physique. ",
+              )}
             </p>
           )}
         </section>
       )}
       <section className="card spaced">
-        <h2>Historique des sessions</h2>
+        <h2>{t(" Historique des sessions ")}</h2>
         <table>
           <thead>
             <tr>
-              <th>Caisse</th>
-              <th>Ouverture</th>
-              <th>État</th>
-              <th>Attendu</th>
-              <th>Compté</th>
-              <th>Écart</th>
+              <th>{t(" Caisse ")}</th>
+              <th>{t(" Ouverture ")}</th>
+              <th>{t(" État ")}</th>
+              <th>{t(" Attendu ")}</th>
+              <th>{t(" Compté ")}</th>
+              <th>{t(" Écart ")}</th>
               <th />
             </tr>
           </thead>
@@ -385,7 +411,7 @@ export default function CashSessions({
                 <td>{stamp(h.openedAt)}</td>
                 <td>
                   <span className={"badge " + (h.closedAt ? "blue" : "green")}>
-                    {h.closedAt ? "Clôturée" : "Ouverte"}
+                    {h.closedAt ? t("Clôturée") : t("Ouverte")}
                   </span>
                 </td>
                 <td>
@@ -403,7 +429,7 @@ export default function CashSessions({
                       setReason("");
                     }}
                   >
-                    Consulter
+                    {t(" Consulter ")}
                   </Button>
                 </td>
               </tr>
@@ -411,16 +437,19 @@ export default function CashSessions({
           </tbody>
         </table>
         {history.data?.total === 0 && (
-          <p className="empty">Aucune session enregistrée.</p>
+          <p className="empty">{t(" Aucune session enregistrée. ")}</p>
         )}
         <div className="pagination">
-          <span>{history.data?.total || 0} sessions</span>
+          <span>
+            {history.data?.total || 0}
+            {t(" sessions ")}
+          </span>
           <Button
             variant="secondary"
             disabled={page === 1}
             onClick={() => setPage(page - 1)}
           >
-            Précédent
+            {t(" Précédent ")}
           </Button>
           <span>{page}</span>
           <Button
@@ -428,7 +457,7 @@ export default function CashSessions({
             disabled={page * 20 >= (history.data?.total || 0)}
             onClick={() => setPage(page + 1)}
           >
-            Suivant
+            {t(" Suivant ")}
           </Button>
         </div>
       </section>
@@ -436,6 +465,7 @@ export default function CashSessions({
   );
 }
 function Summary({ label, value }: { label: string; value: string }) {
+  useLocale();
   return (
     <div className="stat">
       <p className="muted">{label}</p>

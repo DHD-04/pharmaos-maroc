@@ -25,10 +25,14 @@ Le réseau Internet peut être coupé ; conserver le serveur local et le LAN. Le
 
 ## Équipe et langues
 
-L’administrateur crée et désactive les comptes. La désactivation révoque les sessions. Les droits sont vérifiés par le backend même si une route est ouverte directement. Le sélecteur arabe change le sens de lecture et les libellés de navigation ; les formulaires restent partiellement en français, avec avertissement visible.
+L’administrateur crée et désactive les comptes. La désactivation révoque les sessions. Les droits sont vérifiés par le backend même si une route est ouverte directement. Le sélecteur français/arabe traduit les écrans et formulaires et change le sens de lecture. Le panier est conservé lors du changement ; les données métier restent dans leur langue d’origine.
 
 Pour le comptage, les écarts, les droits de clôture et les remboursements dus, voir [le guide des sessions de caisse](CASH_SESSIONS.md).
 
 ## Livraisons en plusieurs fois
 
 Dans Commandes & réceptions, saisir les quantités effectivement livrées. Le tableau conserve le reçu et le restant ; les réceptions précédentes restent consultables. Voir [le guide des réceptions partielles](PARTIAL_RECEIPTS.md).
+
+## Retours et remboursements
+
+Depuis Historique des ventes, ouvrir Retours / remboursements. Les retours vont en quarantaine ; le pharmacien les traite depuis Quarantaine. Les règlements espèces sont liés à une caisse ouverte, les cartes à une confirmation externe. Voir [RETURNS_REFUNDS.md](RETURNS_REFUNDS.md). Le sélecteur français/arabe est disponible à la connexion et dans l’application.

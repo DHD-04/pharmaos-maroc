@@ -59,7 +59,7 @@ Les services écoutent volontairement sur `127.0.0.1`. Le déploiement LAN néce
 
 ## Sauvegarde et restauration
 
-`pnpm backup` produit une sauvegarde logique JSON et son empreinte SHA-256 dans `.runtime/backups/`. Elle capture les 27 tables applicatives dans une transaction RepeatableRead, avec décimaux et entiers longs préservés. Elle contient aussi les comptes et sessions : la traiter comme un secret. Le paquet PostgreSQL embarqué ne fournit pas pg_dump ; aucun dump natif n'est annoncé par ce script.
+`pnpm backup` produit une sauvegarde logique JSON et son empreinte SHA-256 dans `.runtime/backups/`. Elle capture les 30 tables applicatives dans une transaction RepeatableRead, avec décimaux et entiers longs préservés. Elle contient aussi les comptes et sessions : la traiter comme un secret. Le paquet PostgreSQL embarqué ne fournit pas pg_dump ; aucun dump natif n'est annoncé par ce script.
 
 `node scripts/restore-check.mjs` restaure la dernière sauvegarde dans une **nouvelle base** au nom horodaté, applique les mêmes migrations, insère les tables dans l'ordre des dépendances, repositionne les séquences et compare toutes les lignes au fichier. Il refuse une version de schéma différente et ne touche jamais la base active. Une restauration complète de démonstration a été exécutée avec succès.
 
@@ -73,3 +73,5 @@ Pour une exploitation réelle, privilégier aussi les outils PostgreSQL officiel
 - Cloud indisponible : consulter Synchronisation ; les ventes restent en outbox.
 - Téléchargement Electron bloqué : vérifier accès GitHub. Les paquets npm seuls ne contiennent pas le binaire.
 - SmartScreen : build local non signé, aucun certificat d’éditeur n’a été ajouté.
+
+Pour une installation sans données de démonstration, HTTPS et sauvegardes chiffrées : voir [DEPLOYMENT.md](DEPLOYMENT.md). La configuration Compose est préparée, mais les conteneurs n’ont pas été lancés sur ce poste.

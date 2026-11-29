@@ -1,3 +1,4 @@
+import { t, useLocale } from "./i18n";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../../packages/ui/button";
@@ -16,6 +17,7 @@ export default function OrderReceipt({
   order: any;
   notify: (s: string) => void;
 }) {
+  useLocale();
   const qc = useQueryClient();
   const key = "purchase-receipt:" + order.pharmacyId + ":" + order.id;
   const [pending, setPending] = useState<any>(() => {
@@ -47,7 +49,7 @@ export default function OrderReceipt({
           })),
       };
       if (!input.batches.length)
-        throw new Error("Saisissez au moins une quantité livrée.");
+        throw new Error(t("Saisissez au moins une quantité livrée."));
       localStorage.setItem(key, JSON.stringify(input));
       setPending(input);
       await api("orders/" + order.id + "/receive", "POST", input);
@@ -56,7 +58,7 @@ export default function OrderReceipt({
       setQuantities({});
       form.reset();
       await qc.invalidateQueries();
-      notify("Réception enregistrée et stock mis à jour");
+      notify(t("Réception enregistrée et stock mis à jour"));
     } catch (e: any) {
       setError(e.message);
       if ([400, 401, 403, 404, 409].includes(e.status)) {
@@ -70,13 +72,13 @@ export default function OrderReceipt({
   }
   return (
     <>
-      <table aria-label="Suivi des quantités">
+      <table aria-label={t("Suivi des quantités")}>
         <thead>
           <tr>
-            <th>Article</th>
-            <th>Commandé</th>
-            <th>Reçu</th>
-            <th>Restant</th>
+            <th>{t(" Article ")}</th>
+            <th>{t(" Commandé ")}</th>
+            <th>{t(" Reçu ")}</th>
+            <th>{t(" Restant ")}</th>
           </tr>
         </thead>
         <tbody>
@@ -104,14 +106,15 @@ export default function OrderReceipt({
           }}
         >
           <p className="info">
-            Saisissez uniquement les quantités de cette livraison. Laissez 0
-            pour les articles absents. Un lot par article et par réception ;
-            plusieurs réceptions sont possibles.
+            {t(
+              " Saisissez uniquement les quantités de cette livraison. Laissez 0 pour les articles absents. Un lot par article et par réception ; plusieurs réceptions sont possibles. ",
+            )}
           </p>
           {pending ? (
             <p className="info">
-              Réception en attente de confirmation. Réessayez la même demande
-              pour éviter un doublon.
+              {t(
+                " Réception en attente de confirmation. Réessayez la même demande pour éviter un doublon. ",
+              )}
             </p>
           ) : (
             order.items
@@ -122,9 +125,9 @@ export default function OrderReceipt({
                 <fieldset key={i.id} disabled={busy}>
                   <legend>{i.product.name}</legend>
                   <label>
-                    Quantité livrée
+                    {t(" Quantité livrée ")}
                     <input
-                      aria-label={"Quantité livrée " + i.product.name}
+                      aria-label={t("Quantité livrée ") + i.product.name}
                       type="number"
                       min="0"
                       max={i.quantity - receivedQuantity(order, i.productId)}
@@ -139,7 +142,7 @@ export default function OrderReceipt({
                     />
                   </label>
                   <label>
-                    Numéro de lot
+                    {t(" Numéro de lot ")}
                     <input
                       name={"lot-" + i.id}
                       maxLength={80}
@@ -147,7 +150,7 @@ export default function OrderReceipt({
                     />
                   </label>
                   <label>
-                    Date limite de délivrance (exclusive)
+                    {t(" Date limite de délivrance (exclusive) ")}
                     <input
                       type="date"
                       name={"expiry-" + i.id}
@@ -158,26 +161,33 @@ export default function OrderReceipt({
               ))
           )}
           <Button disabled={busy}>
-            {pending ? "Réessayer la réception" : "Valider cette livraison"}
+            {pending
+              ? t("Réessayer la réception")
+              : t("Valider cette livraison")}
           </Button>
         </form>
       )}
-      <h2 className="spaced">Historique des réceptions</h2>
-      {!order.receipts.length && <p>Aucune livraison enregistrée.</p>}
+      <h2 className="spaced">{t(" Historique des réceptions ")}</h2>
+      {!order.receipts.length && <p>{t(" Aucune livraison enregistrée. ")}</p>}
       {order.receipts.map((r: any) => (
         <section className="card spaced" key={r.id}>
           <p>
-            Réception #{r.id.slice(0, 8)} · {date(r.createdAt)}
+            {t(" Réception # ")}
+            {r.id.slice(0, 8)} · {date(r.createdAt)}
           </p>
-          <p className="muted">Auteur : {r.createdBy || "Historique"}</p>
+          <p className="muted">
+            {t(" Auteur : ")}
+            {r.createdBy || t("Historique")}
+          </p>
           {r.batches.map((b: any) => (
             <p key={b.id}>
               {
                 order.items.find((i: any) => i.productId === b.productId)
                   ?.product.name
               }{" "}
-              · Lot {b.number} · {b.receivedQuantity} unités · Limite{" "}
-              {date(b.expiresAt)}
+              {t(" · Lot ")}
+              {b.number} · {b.receivedQuantity}
+              {t(" unités · Limite ")} {date(b.expiresAt)}
             </p>
           ))}
         </section>

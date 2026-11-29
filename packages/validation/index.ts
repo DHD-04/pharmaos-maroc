@@ -1,6 +1,44 @@
 import { z } from "zod";
 const uuid = z.string().uuid();
 const amount = z.string().regex(/^\d{1,8}(\.\d{1,2})?$/);
+export const returnSchema = z
+  .object({
+    idempotencyKey: uuid,
+    reason: z.string().trim().min(5).max(500),
+    lines: z
+      .array(
+        z
+          .object({
+            allocationId: uuid,
+            quantity: z.number().int().min(1).max(10000),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+  })
+  .strict()
+  .refine(
+    (v) => new Set(v.lines.map((l) => l.allocationId)).size === v.lines.length,
+    "Lots dupliqués",
+  );
+export const resolutionSchema = z
+  .object({
+    status: z.enum(["RESTOCKED", "DISPOSED"]),
+    reason: z.string().trim().min(5).max(500),
+  })
+  .strict();
+export const refundSchema = z
+  .object({
+    idempotencyKey: uuid,
+    amount: amount.refine((v) => Number(v) > 0),
+    method: z.enum(["CASH", "CARD"]),
+    cashSessionId: uuid.optional(),
+    externalReference: z.string().trim().min(3).max(120).optional(),
+    externalConfirmed: z.boolean().default(false),
+    reason: z.string().trim().min(5).max(500),
+  })
+  .strict();
 export const cashMovementSchema = z
   .object({
     idempotencyKey: uuid,

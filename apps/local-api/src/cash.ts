@@ -22,7 +22,7 @@ import {
   event,
 } from "./service";
 
-async function totals(
+export async function totals(
   tx: Prisma.TransactionClient,
   sessionId: string,
   opening: string,
@@ -38,6 +38,14 @@ async function totals(
   const cash = cents(sum("CASH"));
   const card = cents(sum("CARD"));
   const refund = String(sum("REFUND_DUE")).replace(/^-/, "");
+  const paidRefunds = await tx.refundSettlement.findMany({
+    where: { sale: { cashSessionId: sessionId } },
+  });
+  const remainingRefund = Math.max(
+    0,
+    cents(refund) -
+      paidRefunds.reduce((n, r) => n + cents(r.amount.toString()), 0),
+  );
   const movements = await tx.cashMovement.groupBy({
     by: ["kind"],
     where: { sessionId },
@@ -55,7 +63,7 @@ async function totals(
     cashSales: money(cash),
     cardSales: money(card),
     expectedAmount: money(cents(opening) + cash + cashIn - cashOut),
-    refundDue: money(cents(refund)),
+    refundDue: money(remainingRefund),
   };
 }
 export async function recordMovement(a: Actor, id: string, body: unknown) {

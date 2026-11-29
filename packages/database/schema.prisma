@@ -184,6 +184,8 @@ model Sale {
   cancellationReason String?
   items SaleItem[]
   payments Payment[]
+  returns SaleReturn[]
+  refunds RefundSettlement[]
   cashSessionId String? @db.Uuid
   cashSession CashSession? @relation(fields:[cashSessionId], references:[id])
   @@index([cashSessionId])
@@ -208,6 +210,49 @@ model SaleItemBatch {
   batchId String @db.Uuid
   batch StockBatch @relation(fields:[batchId], references:[id])
   quantity Int
+  returns ReturnLine[]
+}
+model SaleReturn {
+  id String @id @default(uuid()) @db.Uuid
+  saleId String @db.Uuid
+  sale Sale @relation(fields:[saleId], references:[id])
+  idempotencyKey String @unique @db.Uuid
+  requestHash String
+  reason String
+  createdBy String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  amount Decimal @db.Decimal(12,2)
+  lines ReturnLine[]
+  @@index([saleId,createdAt])
+}
+model ReturnLine {
+  id String @id @default(uuid()) @db.Uuid
+  returnId String @db.Uuid
+  return SaleReturn @relation(fields:[returnId], references:[id])
+  allocationId String @db.Uuid
+  allocation SaleItemBatch @relation(fields:[allocationId], references:[id])
+  quantity Int
+  status String @default("QUARANTINED")
+  resolutionReason String?
+  resolvedBy String? @db.Uuid
+  resolvedAt DateTime? @db.Timestamptz(3)
+  @@unique([returnId,allocationId])
+  @@index([allocationId])
+}
+model RefundSettlement {
+  id String @id @default(uuid()) @db.Uuid
+  saleId String @db.Uuid
+  sale Sale @relation(fields:[saleId], references:[id])
+  idempotencyKey String @unique @db.Uuid
+  requestHash String
+  amount Decimal @db.Decimal(12,2)
+  method String
+  cashMovementId String? @unique @db.Uuid
+  externalReference String?
+  reason String
+  createdBy String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([saleId,createdAt])
 }
 model Payment {
   id String @id @default(uuid()) @db.Uuid

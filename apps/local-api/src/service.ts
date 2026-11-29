@@ -219,6 +219,10 @@ export async function cancelSale(a: Actor, id: string, reason: string) {
     });
     if (!sale) throw new NotFoundException();
     if (sale.status === "CANCELLED") return sale;
+    if (await tx.saleReturn.count({ where: { saleId: id } }))
+      throw new ConflictException(
+        "Cette vente comporte déjà un retour. Utilisez les retours pour les quantités restantes.",
+      );
     for (const item of sale.items)
       for (const b of item.batches) {
         await tx.stockBatch.update({

@@ -1,0 +1,99 @@
+name: pharmaos
+x-app: &app
+  image: pharmaos:local
+  build: { context: ../.. }
+  init: true
+  environment: &env
+    DATABASE_URL: postgresql://pharmaos:${POSTGRES_PASSWORD:?required}@postgres-local:5432/pharmaos_local
+    CLOUD_DATABASE_URL: postgresql://pharmaos:${POSTGRES_PASSWORD:?required}@postgres-cloud:5432/pharmaos_cloud
+    PHARMACY_ID: ${PHARMACY_ID:?required}
+    SYNC_TOKEN: ${SYNC_TOKEN:?required}
+    CLOUD_URL: http://cloud-api:4311
+    PORT: 4310
+    CLOUD_PORT: 4311
+    LISTEN_HOST: 0.0.0.0
+    COOKIE_SECURE: "true"
+    WEB_ORIGIN: https://${PHARMAOS_HOSTNAME:?required}
+  depends_on:
+    postgres-local: { condition: service_healthy }
+    postgres-cloud: { condition: service_healthy }
+services:
+  postgres-local:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pharmaos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: pharmaos_local
+    volumes: ["local-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pharmaos -d pharmaos_local"]
+      interval: 5s
+      retries: 20
+  postgres-cloud:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pharmaos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: pharmaos_cloud
+    volumes: ["cloud-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pharmaos -d pharmaos_cloud"]
+      interval: 5s
+      retries: 20
+  migrate:
+    <<: *app
+    command: ["node", "scripts/migrate-all.mjs"]
+    restart: "no"
+  local-api:
+    <<: *app
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4310/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  cloud-api:
+    <<: *app
+    restart: unless-stopped
+    command: ["node", "--import", "tsx", "apps/cloud-api/src/main.ts"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  gateway:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      PHARMAOS_HOSTNAME: ${PHARMAOS_HOSTNAME:?required}
+    ports: ["${LAN_IP:-127.0.0.1}:443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      local-api: { condition: service_healthy }
+  bootstrap:
+    <<: *app
+    profiles: ["tools"]
+    environment:
+      <<: *env
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:?required}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:?required}
+      PHARMACY_NAME: ${PHARMACY_NAME:?required}
+    command: ["node", "scripts/bootstrap-admin.mjs"]
+  backup:
+    <<: *app
+    profiles: ["tools"]
+    environment:
+      <<: *env
+      BACKUP_DIR: /backups
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?required}
+    volumes: ["${BACKUP_HOST_DIR:?required}:/backups"]
+    command: ["node", "scripts/backup.mjs"]
+volumes:
+  local-data:
+  cloud-data:
+  caddy-data:
+  caddy-config:

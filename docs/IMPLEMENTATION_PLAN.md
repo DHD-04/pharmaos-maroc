@@ -23,3 +23,7 @@ Apports/retraits d’espèces justifiés, droits par session, historique paginé
 ## Jalon du 28 novembre
 
 Réceptions partielles, suivi des reliquats, historique des livraisons, protection contre les doubles réceptions et traitement concurrent. Sauvegarde avant migrations et vérifications métier/navigateur.
+
+## Finalisation du 29 novembre
+
+Retours/quarantaine, règlements des remboursements, traduction de l’interface et préparation du déploiement. Tests réels locaux ; distinguer la préparation technique du lancement en production et des validations externes.

@@ -1,3 +1,4 @@
+import { t, useLocale, locale } from "./i18n";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../../packages/ui/button";
@@ -18,6 +19,7 @@ export default function CashMovements({
   actor: any;
   notify: (s: string) => void;
 }) {
+  useLocale();
   const qc = useQueryClient();
   const storageKey = `cash-movement:${actor.id}:${session.id}`;
   const [pending, setPending] = useState<MovementInput | null>(() => {
@@ -58,7 +60,7 @@ export default function CashMovements({
       setAmount("");
       setReason("");
       setPage(1);
-      notify("Mouvement d’espèces enregistré");
+      notify(t("Mouvement d’espèces enregistré"));
       await qc.invalidateQueries();
     } catch (e: any) {
       setError(e.message);
@@ -73,10 +75,11 @@ export default function CashMovements({
   }
   return (
     <section className="spaced cash-movements">
-      <h2>Mouvements d’espèces</h2>
+      <h2>{t(" Mouvements d’espèces ")}</h2>
       <p className="muted">
-        Apports de fond et retraits, hors ventes. Un retrait ne règle pas un
-        remboursement dû. Les mouvements enregistrés ne sont pas modifiables.
+        {t(
+          " Apports de fond et retraits, hors ventes. Un retrait ne règle pas un remboursement dû. Les mouvements enregistrés ne sont pas modifiables. ",
+        )}
       </p>
       {(error || history.error) && (
         <p role="alert" className="error">
@@ -93,26 +96,27 @@ export default function CashMovements({
         >
           {pending && (
             <p className="info">
-              Une demande reste à confirmer. Réessayez : la même opération ne
-              sera enregistrée qu’une fois.
+              {t(
+                " Une demande reste à confirmer. Réessayez : la même opération ne sera enregistrée qu’une fois. ",
+              )}
             </p>
           )}
           <label>
-            Type de mouvement
+            {t(" Type de mouvement ")}
             <select
-              aria-label="Type de mouvement"
+              aria-label={t("Type de mouvement")}
               value={kind}
               disabled={busy || !!pending}
               onChange={(e) => setKind(e.target.value)}
             >
-              <option value="IN">Apport d’espèces</option>
-              <option value="OUT">Retrait d’espèces</option>
+              <option value="IN">{t(" Apport d’espèces ")}</option>
+              <option value="OUT">{t(" Retrait d’espèces ")}</option>
             </select>
           </label>
           <label>
-            Montant du mouvement (MAD)
+            {t(" Montant du mouvement (MAD) ")}
             <input
-              aria-label="Montant du mouvement (MAD)"
+              aria-label={t("Montant du mouvement (MAD)")}
               type="number"
               min="0.01"
               max="99999999.99"
@@ -124,54 +128,57 @@ export default function CashMovements({
             />
           </label>
           <label>
-            Motif du mouvement
+            {t(" Motif du mouvement ")}
             <input
-              aria-label="Motif du mouvement"
+              aria-label={t("Motif du mouvement")}
               minLength={5}
               maxLength={500}
               required
               value={reason}
               disabled={busy || !!pending}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Ex. apport de monnaie ou dépôt au coffre"
+              placeholder={t("Ex. apport de monnaie ou dépôt au coffre")}
             />
           </label>
           <Button disabled={busy}>
-            {pending ? "Réessayer le mouvement" : "Enregistrer le mouvement"}
+            {pending
+              ? t("Réessayer le mouvement")
+              : t("Enregistrer le mouvement")}
           </Button>
         </form>
       )}
       {!canRecord && !session.closedAt && (
         <p className="info">
-          Les mouvements sont réservés à l’employé ayant ouvert la caisse ou à
-          un administrateur.
+          {t(
+            " Les mouvements sont réservés à l’employé ayant ouvert la caisse ou à un administrateur. ",
+          )}
         </p>
       )}
       {session.closedAt && (
         <p className="info">
-          Session clôturée : aucun nouveau mouvement autorisé.
+          {t(" Session clôturée : aucun nouveau mouvement autorisé. ")}
         </p>
       )}
       <div className="table-scroll">
         <table>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Type</th>
-              <th>Montant</th>
-              <th>Motif</th>
-              <th>Auteur</th>
+              <th>{t(" Date ")}</th>
+              <th>{t(" Type ")}</th>
+              <th>{t(" Montant ")}</th>
+              <th>{t(" Motif ")}</th>
+              <th>{t(" Auteur ")}</th>
             </tr>
           </thead>
           <tbody>
             {history.data?.items.map((m: any) => (
               <tr key={m.id}>
                 <td>
-                  {new Date(m.createdAt).toLocaleString("fr-MA", {
+                  {new Date(m.createdAt).toLocaleString(locale(), {
                     timeZone: "Africa/Casablanca",
                   })}
                 </td>
-                <td>{m.kind === "IN" ? "Apport" : "Retrait"}</td>
+                <td>{m.kind === "IN" ? t("Apport") : t("Retrait")}</td>
                 <td>{mad(m.amount)}</td>
                 <td>{m.reason}</td>
                 <td>
@@ -182,18 +189,21 @@ export default function CashMovements({
           </tbody>
         </table>
       </div>
-      {history.isPending && <p>Chargement des mouvements…</p>}
+      {history.isPending && <p>{t(" Chargement des mouvements… ")}</p>}
       {history.data?.total === 0 && (
-        <p>Aucun mouvement d’espèces enregistré.</p>
+        <p>{t(" Aucun mouvement d’espèces enregistré. ")}</p>
       )}
       <div className="pagination">
-        <span>{history.data?.total || 0} mouvements</span>
+        <span>
+          {history.data?.total || 0}
+          {t(" mouvements ")}
+        </span>
         <Button
           variant="secondary"
           disabled={page === 1}
           onClick={() => setPage(page - 1)}
         >
-          Mouvements précédents
+          {t(" Mouvements précédents ")}
         </Button>
         <span>{page}</span>
         <Button
@@ -201,7 +211,7 @@ export default function CashMovements({
           disabled={page * 20 >= (history.data?.total || 0)}
           onClick={() => setPage(page + 1)}
         >
-          Mouvements suivants
+          {t(" Mouvements suivants ")}
         </Button>
       </div>
     </section>
